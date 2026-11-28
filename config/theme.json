@@ -1,7 +1,6 @@
 {
   "enabled": true,
   "preset": "codex-dark",
-  "quotaOtherStyle": "lines",
   "modules": {
     "theme": true,
     "pluginUiChinese": true,
