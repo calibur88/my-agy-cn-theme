@@ -1,0 +1,20 @@
+{
+  "enabled": true,
+  "preset": "codex-dark",
+  "quotaOtherStyle": "lines",
+  "modules": {
+    "theme": true,
+    "pluginUiChinese": true,
+    "i18n": false,
+    "metrics": true,
+    "quota": true,
+    "quotaSidebar": true,
+    "sshRemote": true,
+    "promptSuggestions": false,
+    "deadlockHealer": true,
+    "zoomShortcuts": true,
+    "cdpAutoRelaunch": true,
+    "customCss": true,
+    "customJs": true
+  }
+}

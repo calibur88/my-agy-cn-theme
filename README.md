@@ -1,2 +1,55 @@
 # my-agy-cn-theme
-我自己的一个反重力汉化主题
+
+Antigravity 的个人独立下游：Codex 外观、插件增强与客户端中文。
+
+本仓库保存**定制补丁、默认配置、构建与安装脚本**。对接上游固定提交，构建时临时获取源码；不提交整份上游源码、截图、依赖包、客户端二进制或子模块。
+
+## 当前定制
+
+- 原“中文界面汉化”开关改为**插件汉化**，实际控制插件自己的设置、额度、状态提示语言。
+- 客户端本体汉化独立构建；插件自带的本体翻译引擎与词典不部署，避免重复翻译。
+- Claude/GPT 模型池的 **7d 周额度在上、5h 额度在下**；非活跃模型池也独立完整行显示。
+- 保留会话统计、额度面板、快捷键与设置修复、SSH 统计组件。SSH 需要自行添加允许的主机。
+- 输入预测模块与对应设置项已移除，避免生成预测会话。
+- 目前目标客户端 **2.36.0**；先从本机官方归档构建自己的匹配补丁，再等待上游更新后合并。
+
+## 使用
+
+需要 Python 3.12+、Git、Node.js 22.13+。Windows 本机已验证。
+
+```powershell
+# 拉取锁定提交到临时目录并套用本仓库补丁
+python scripts/manage.py prepare
+
+# 检查插件和汉化引擎
+python scripts/manage.py check
+
+# 安装插件增强，保留本机个人配置，不启用本体翻译或输入预测
+python scripts/manage.py install-theme
+
+# 从本机干净原版 app.asar 构建匹配版本汉化
+python scripts/manage.py build-localization
+
+# 核对 .work/build/receipt.json 后安装；会备份原版并重启客户端
+python scripts/manage.py install-localization
+
+# 完成后清理临时上游源码、下载包和构建产物
+python scripts/manage.py clean
+```
+
+默认读取 `%LOCALAPPDATA%/Programs/antigravity/resources/app.asar`，也可传 `--asar`。已汉化的归档不能作为构建原料，可改用同版本纯净备份。
+
+插件安装到 `~/.gemini/antigravity/codex-theme`。客户端原版备份保存在其 resources 目录。恢复本体时退出客户端，用同版本备份还原 `app.asar`。
+
+
+## 维护
+
+1. 检查两个上游的新提交及本机客户端版本。
+2. 修改 `upstreams.lock.json` 中的固定提交、源码归档 SHA-256 与目标版本。
+3. 在临时源码中应用并审查 `patches/`，解决真实冲突，保留自定义行为。
+4. 生成新 manifest，完成上游检查、归档逐文件校验和真实界面验证。
+5. 只提交补丁、脚本、默认配置和非敏感验证记录；清理 `.work`。
+
+**不要直接使用插件内部的上游“一键升级”覆盖定制核心。** 后续更新通过本仓库流程维护，避免丢失本地定制。
+
+上游来源与许可见 [UPSTREAMS.md](UPSTREAMS.md)，维护约定见 [AGENTS.md](AGENTS.md)。这不是 Google 官方项目。

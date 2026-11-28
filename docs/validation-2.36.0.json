@@ -1,0 +1,60 @@
+{
+  "clientVersion": "2.36.0",
+  "upstreamCommit": "a395dc124f43ffffedc18b4ab50ad64eaa293924",
+  "originalSha256": "d2bc25eab00f2ff6f14395e45f13347eef605af5a63f28db7edbfd2ab42a7571",
+  "localizedSha256": "459ff099a3cf0b04b1704724bd869d13bbb409d4ab8882e0f641852cb9160fee",
+  "bytes": 7994179,
+  "changedFiles": [
+    "dist/cablev2.js",
+    "dist/computer/overlay.js",
+    "dist/deviceChooser.js",
+    "dist/ideInstall/wizardHtml.js",
+    "dist/ideInstall/wizardPreload.js",
+    "dist/ipcHandlers.js",
+    "dist/main.js",
+    "dist/menu.js",
+    "dist/preload.js",
+    "dist/provisionSplash.js",
+    "dist/remote/disconnectedPage.js",
+    "dist/remote/remoteManager.js",
+    "dist/remote/serverArtifacts.js",
+    "dist/remote/signInCallback.js",
+    "dist/remote/sshArgs.js",
+    "dist/remote/sshBridge.js",
+    "dist/remote/sshConfigHosts.js",
+    "dist/remote/sshConnection.js",
+    "dist/remote/sshDestination.js",
+    "dist/remote/sshErrorText.js",
+    "dist/remote/sshPrompts.js",
+    "dist/tray.js",
+    "dist/updater.js",
+    "dist/utils.js",
+    "dist/webauthn.js",
+    "dist/webviewPopupSecurity.js",
+    "dist/wsl.js"
+  ],
+  "verification": {
+    "platform": "Windows",
+    "themeTests": {
+      "total": 126,
+      "passed": 125,
+      "skipped": 1,
+      "failed": 0,
+      "skipReason": "python3 command unavailable"
+    },
+    "localizationSuites": {
+      "passed": 70,
+      "total": 70
+    },
+    "checks": [
+      "Clean official archive extract/rebuild is byte-identical",
+      "All native patch targets matched; generated JavaScript syntax checked",
+      "Packed-file and block integrity verified; unpacked dependency paths and sizes preserved",
+      "Installed archive hash matches the build receipt",
+      "Native menus, general settings and home screen observed in Chinese",
+      "Plugin localization switch renamed and enabled in the actual settings panel",
+      "Claude/GPT sidebar weekly quota observed above five-hour quota",
+      "Input prediction runtime, engine and styles excluded; settings entry absent"
+    ]
+  }
+}

@@ -1,0 +1,280 @@
+--- a/core/daemon/paths.mjs
++++ b/core/daemon/paths.mjs
+@@ -153,6 +153,7 @@
+ const EDITABLE_MODULE_KEYS = new Set([
+   'theme',
+   'i18n',
++  'pluginUiChinese',
+   'metrics',
+   'quota',
+   'quotaSidebar',
+@@ -325,6 +326,7 @@
+     const userCfg = safeMode ? {} : readJsonSafe(path.join(USER_DIR, 'config.json'), {});
+     const enabled = safeMode ? true : userCfg.enabled !== false;
+     const channel = cliChannel || userCfg.channel || 'auto';
++    const pluginUiLanguage = (typeof userCfg.modules?.pluginUiChinese === 'boolean' ? userCfg.modules.pluginUiChinese : userCfg.pluginUiLanguage === 'zh-CN') ? 'zh-CN' : 'auto';
+     const presetRaw = String(userCfg.preset || 'codex-pure-white').trim();
+     const preset = presetRaw === 'codex-dark' || presetRaw === 'onyx-dark' ? 'codex-dark' : 'codex-pure-white';
+     const telemetryLayout = userCfg.telemetryLayout === 'detailed' ? 'detailed' : 'compact';
+@@ -500,6 +502,7 @@
+       .update(
+         JSON.stringify({
+           preset,
++          pluginUiLanguage,
+           telemetryLayout,
+           telemetryCacheMode,
+           quotaStyle,
+@@ -523,6 +526,8 @@
+       coreHash: cachedCoreHash,
+       daemonBootId,
+       platform: process.platform,
++      pluginUiLanguage,
++      promptSuggestionsAvailable: hasPromptSuggestFiles,
+       enabled,
+       preset,
+       telemetryLayout,
+--- a/core/daemon/prompt-suggest.mjs
++++ b/core/daemon/prompt-suggest.mjs
+@@ -303,6 +303,7 @@
+       ? [
+           path.join(homedir, '.local', 'bin', 'agy.exe'),
+           path.join(homedir, '.local', 'bin', 'agy.cmd'),
++          path.join(env.LOCALAPPDATA || '', 'agy', 'bin', 'agy.exe'),
+           path.join(env.LOCALAPPDATA || '', 'Programs', 'Antigravity', 'bin', 'agy.exe')
+         ]
+       : [
+--- a/core/runtime/00-head.js
++++ b/core/runtime/00-head.js
+@@ -39,6 +39,8 @@
+   );
+ 
+   const DEFAULT_PRESET = boot.preset || 'codex-pure-white';
++  // Local preference: translate plugin-owned panels without enabling app localization.
++  MODULES.pluginUiChinese = typeof MODULES.pluginUiChinese === 'boolean' ? MODULES.pluginUiChinese : (boot.pluginUiLanguage === 'zh-CN' || MODULES.i18n);
+   const DEFAULT_EXCLUDE_I18N =
+     'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [class*="onyx-key"], .prose, .markdown, [class*="chat-message"], [class*="group/file-title"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid="conversation-navigator-turn"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-turn-metrics-tooltip, .ag-turn-metrics, #ag-quota, .ag-quota, #ag-quota-popover, .ag-prompt-ghost-overlay, .ag-prompt-ghost-text, .ag-prompt-ghost-kbd, #ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu, #ag-settings-font-menu';
+ 
+--- a/core/runtime/55-quota-ui.js
++++ b/core/runtime/55-quota-ui.js
+@@ -489,7 +489,7 @@
+       }
+ 
+       function isZhUi() {
+-        return Boolean(MODULES.i18n);
++        return Boolean(MODULES.pluginUiChinese ?? MODULES.i18n);
+       }
+ 
+       function untapCloudCodeService() {
+@@ -711,8 +711,10 @@
+ 
+       function windowEntries(group) {
+         const out = [];
+-        if (group.fiveHour) out.push({ label: '5h', b: group.fiveHour });
++        const weeklyFirst = /claude|gpt/i.test(group.displayName || group.shortLabel || '');
++        if (group.fiveHour && !weeklyFirst) out.push({ label: '5h', b: group.fiveHour });
+         if (group.weekly) out.push({ label: '7d', b: group.weekly });
++        if (group.fiveHour && weeklyFirst) out.push({ label: '5h', b: group.fiveHour });
+         return out;
+       }
+ 
+@@ -839,7 +841,7 @@
+                 '"><span class="ag-quota-o-ring">' +
+                 buildRingSvgHtml(e.b.pct, lvl, 18) +
+                 '</span><div class="ag-quota-o-rtv"><span class="ag-quota-oi">' +
+-                wl(e.label) +
++                wl(e.label === '7d' && isZh ? '7d 周额度' : e.label) +
+                 '<b>' +
+                 e.b.pct +
+                 '%</b></span><em class="ag-quota-o-time">' +
+@@ -866,7 +868,7 @@
+                 '<div class="ag-quota-o-tcol" data-level="' +
+                 lvl +
+                 '">' +
+-                wl(e.label) +
++                wl(e.label === '7d' && isZh ? '7d 周额度' : e.label) +
+                 '<b>' +
+                 e.b.pct +
+                 '%</b><em class="ag-quota-o-time">' +
+@@ -891,10 +893,10 @@
+               const g = buildMiniSegHtml(e.b.pct, lvl);
+               const t = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
+               return (
+-                '<div class="ag-quota-o-col" data-level="' +
++                '<div class="ag-quota-o-col" data-window="' + e.label + '" data-level="' +
+                 lvl +
+                 '"><span class="ag-quota-oi">' +
+-                wl(e.label) +
++                wl(e.label === '7d' && isZh ? '7d 周额度' : e.label) +
+                 g +
+                 '<b>' +
+                 e.b.pct +
+@@ -922,7 +924,7 @@
+                 '<div class="ag-quota-orow" data-level="' +
+                 lvl +
+                 '">' +
+-                wl(e.label) +
++                wl(e.label === '7d' && isZh ? '7d 周额度' : e.label) +
+                 buildContinuousBarHtml(e.b.pct, lvl, 'ag-quota-mb') +
+                 '<b>' +
+                 e.b.pct +
+@@ -940,10 +942,10 @@
+             const lvl = classifyQuotaLevel(e.b.pct);
+             const t = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
+             return (
+-              '<div class="ag-quota-o-col" data-level="' +
++              '<div class="ag-quota-o-col" data-window="' + e.label + '" data-level="' +
+               lvl +
+               '"><span class="ag-quota-oi">' +
+-              wl(e.label) +
++              wl(e.label === '7d' && isZh ? '7d 周额度' : e.label) +
+               buildContinuousBarHtml(e.b.pct, lvl, 'ag-quota-mb') +
+               '<b>' +
+               e.b.pct +
+--- a/core/runtime/75-settings-ui.js
++++ b/core/runtime/75-settings-ui.js
+@@ -396,7 +396,7 @@
+       };
+ 
+       function isZhUi() {
+-        return Boolean(uiState.config.modules.i18n);
++        return Boolean(uiState.config.modules.pluginUiChinese ?? MODULES.pluginUiChinese);
+       }
+ 
+       function getStrings() {
+@@ -414,8 +414,8 @@
+             secCore: '核心模块',
+             modTheme: 'Codex 昼夜主题',
+             modThemeDesc: '浅色纯白与中性炭灰深色配色，随 IDE 外观自动切换',
+-            modI18n: '中文界面汉化',
+-            modI18nDesc: '内置 2,000+ 界面与原生右键菜单词条，原地更新不影响交互，关闭即恢复英文',
++            modI18n: '插件汉化',
++            modI18nDesc: '只切换本插件设置、额度和状态面板的中文，不影响 Antigravity 本体汉化',
+             modMetrics: '实时会话状态与用量统计',
+             modMetricsDesc: '底部四态状态指示、一/二级明细面板与每轮对话尾部统计',
+             modQuota: '模型额度（状态栏面板）',
+@@ -523,8 +523,8 @@
+           secCore: 'Core Modules',
+           modTheme: 'Codex Light & Dark Theme',
+           modThemeDesc: 'Pure white light and charcoal dark palettes that follow IDE appearance automatically',
+-          modI18n: 'Chinese UI Localization',
+-          modI18nDesc: '2,000+ built-in UI & native context menu entries applied in place; disable to restore English immediately',
++          modI18n: 'Plugin Localization',
++          modI18nDesc: 'Translate only this plugin; Antigravity app localization is managed independently',
+           modMetrics: 'Live Session Status & Telemetry',
+           modMetricsDesc: 'Bottom 4-state status indicator, expandable L1/L2 panels, and per-turn footer stats',
+           modQuota: 'Model Quota (Panel)',
+@@ -2009,10 +2009,10 @@
+           '</label><div class="ag-s-row-desc">' +
+           escHtml(s.modI18nDesc) +
+           '</div></div>' +
+-          '<input id="ag-s-sw-i18n" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-mod="i18n" aria-label="' +
++          '<input id="ag-s-sw-i18n" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-mod="pluginUiChinese" aria-label="' +
+           escHtml(s.modI18n) +
+           '" ' +
+-          (mods.i18n !== false ? 'checked' : '') +
++          (mods.pluginUiChinese !== false ? 'checked' : '') +
+           ' />' +
+           '</div></div>' +
+           '<div class="ag-s-row"><div class="ag-s-row-main">' +
+@@ -2096,6 +2096,7 @@
+           '</div>' +
+           '<div class="ag-s-card">' +
+           // Prompt Suggestions
++          (boot.promptSuggestionsAvailable === false ? '' :
+           '<div class="ag-s-row">' +
+           '<div class="ag-s-row-main">' +
+           '<div class="ag-s-row-info">' +
+@@ -2162,6 +2163,7 @@
+           '</div>' +
+           '</div>' +
+           // SSH Remote
++          '') +
+           '<div class="ag-s-row">' +
+           '<div class="ag-s-row-main">' +
+           '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-ssh">' +
+--- a/core/runtime/70-prompt-suggestions.js
++++ b/core/runtime/70-prompt-suggestions.js
+@@ -914,7 +914,7 @@
+             const kbd = document.createElement('kbd');
+             kbd.className = 'ag-prompt-ghost-kbd';
+             kbd.textContent = 'Tab';
+-            kbd.title = MODULES.i18n ? '按 Tab 或 → 填入预测输入' : 'Press Tab or → to accept suggestion';
++            kbd.title = (MODULES.pluginUiChinese ?? MODULES.i18n) ? '按 Tab 或 → 填入预测输入' : 'Press Tab or → to accept suggestion';
+             kbd.addEventListener('mousedown', (ev) => {
+               ev.preventDefault();
+               ev.stopPropagation();
+--- a/core/styles/35-quota.css
++++ b/core/styles/35-quota.css
+@@ -596,3 +596,9 @@
+ .ag-quota-tt .ag-quota-oi em:empty {
+   display: none;
+ }
++
++/* Downstream: keep inactive Claude/GPT weekly quota readable in narrow sidebars. */
++#ag-quota .ag-quota-o[data-ostyle="lines"] .ag-quota-o-grid { grid-template-columns: minmax(0, 1fr); gap: 3px; }
++#ag-quota .ag-quota-o[data-ostyle="lines"] .ag-quota-oi { display: grid; grid-template-columns: 64px minmax(20px, 1fr) 36px; }
++#ag-quota .ag-quota-o[data-ostyle="lines"] .ag-quota-wl { width: auto; white-space: nowrap; }
++#ag-quota .ag-quota-o[data-ostyle="lines"] .ag-quota-o-time { text-align: right; }
+--- a/install.mjs
++++ b/install.mjs
+@@ -268,6 +268,7 @@
+   const allowedModules = new Set([
+     'theme',
+     'i18n',
++    'pluginUiChinese',
+     'metrics',
+     'quota',
+     'quotaSidebar',
+--- a/tests/prompt-suggestions.test.mjs
++++ b/tests/prompt-suggestions.test.mjs
+@@ -1980,3 +1980,13 @@
+   assert.equal(kbdEn.title, 'Press Tab or → to accept suggestion');
+   for (const fn of hEn.window.__ag_cleanup_fns) fn();
+ });
++
++test('plugin Chinese hint works while app localization stays disabled', () => {
++  const h = createPromptSuggestionsHarness({ modules: { i18n: false, pluginUiChinese: true } });
++  const pane = h.makePane({ cascadeId: 'plugin-zh-only', userText: 'hello', assistantText: 'Done.' });
++  h.body.appendChild(pane.view);
++  h.flushTimers({ maxDelay: 1000 });
++  h.window.__ag_on_prompt_suggestion(h.requests[0].reqId, { ok: true, completed: true, suggestion: 'Run tests' });
++  assert.equal(pane.host.querySelector('.ag-prompt-ghost-kbd').title, '按 Tab 或 → 填入预测输入');
++  for (const fn of h.window.__ag_cleanup_fns) fn();
++});
+--- a/tests/settings-ui.test.mjs
++++ b/tests/settings-ui.test.mjs
+@@ -1876,3 +1876,14 @@
+     await new Promise((resolve) => server.close(resolve));
+   }
+ });
++
++test('downstream plugin localization switch never enables app translation', () => {
++  const base = { modules: { i18n: false, pluginUiChinese: false, metrics: true } };
++  const enabled = sanitizeConfigPatch(base, { modules: { pluginUiChinese: true } });
++  assert.equal(enabled.modules.pluginUiChinese, true);
++  assert.equal(enabled.modules.i18n, false);
++  const disabled = sanitizeConfigPatch(enabled, { modules: { pluginUiChinese: false } });
++  assert.equal(disabled.modules.pluginUiChinese, false);
++  assert.equal(disabled.modules.i18n, false);
++  assert.equal(disabled.modules.metrics, true);
++});
+--- a/tests/quota-ui.test.mjs
++++ b/tests/quota-ui.test.mjs
+@@ -529,6 +529,7 @@
+   assert.equal(quotaEl.nextElementSibling, settingsBtn, '#ag-quota must sit right before settings-button');
+   assert.ok(quotaEl.innerHTML.includes('Gemini'), 'Secondary pool mini row should show Gemini when Claude is active');
+   assert.ok(quotaEl.innerHTML.includes('>5h<') && quotaEl.innerHTML.includes('>7d<'), 'Windows must be labelled 5h / 7d');
++  assert.ok(quotaEl.innerHTML.indexOf('>7d<') < quotaEl.innerHTML.indexOf('>5h<'), 'Active Claude/GPT pool shows weekly quota before five-hour quota');
+   assert.ok(quotaEl.innerHTML.includes('当前') && quotaEl.innerHTML.includes('Opus 5.5'), 'Active pool header shows badge and model');
+   assert.ok(quotaEl.innerHTML.includes('90<small>%</small>'), 'Active pool shows exact percentage');
+   assert.equal(quotaEl.getAttribute('data-ostyle'), 'lines');
+@@ -579,6 +580,9 @@
+   assert.ok(quotaEl.innerHTML.includes('ag-quota-o-rcol') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Rings other-pool style must include concrete reset times');
+   sandbox.__ag_set_quota_other_style('lines');
+   assert.ok(quotaEl.innerHTML.includes('ag-quota-o-grid') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Lines other-pool style must include concrete reset times');
++  assert.ok(quotaEl.innerHTML.includes('data-window="7d"') && quotaEl.innerHTML.includes('7d 周额度'), 'Inactive Claude/GPT pool must expose a distinct weekly quota row');
++  const inactiveClaude = quotaEl.innerHTML.slice(quotaEl.innerHTML.indexOf('Claude·GPT'));
++  assert.ok(inactiveClaude.indexOf('data-window="7d"') < inactiveClaude.indexOf('data-window="5h"'), 'Inactive Claude/GPT pool shows weekly quota before five-hour quota');
+   sandbox.__ag_set_quota_other_style('rows');
+   assert.ok(quotaEl.innerHTML.includes('ag-quota-orow'));
+ 

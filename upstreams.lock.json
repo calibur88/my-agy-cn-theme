@@ -1,0 +1,15 @@
+{
+  "theme": {
+    "repository": "nkjDSLcvanv/antigravity-codex-theme",
+    "commit": "dc11c2b497392cf79f76a577f34d2a6efd7596b0",
+    "version": "1.4.3",
+    "archiveSha256": "468b80ccc9dcc7cd9a433135724d6db32f81c1b4cc8fe64bd77c74c01a4585cc"
+  },
+  "localization": {
+    "repository": "antigravity-cn-community/Antigravity-Chinese-Localization",
+    "commit": "a395dc124f43ffffedc18b4ab50ad64eaa293924",
+    "version": "2.35.2",
+    "archiveSha256": "71eabc5648c24da8a99741fa08d402660aa4e3ee5441ea76707c6346210de207"
+  },
+  "targetClient": "2.36.0"
+}
