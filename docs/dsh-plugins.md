@@ -1,4 +1,6 @@
-# DeepSeek Harness（DSH）桌面端插件配置
+# DeepSeek Harness（DSH）桌面端插件笔记
+
+这是一份独立存档的个人使用记录，文中的插件和命令均针对 DeepSeek Harness 桌面端。
 
 版本核对日期为 2026-11-28，以官方更新清单、GitHub Releases 和 npm 分发记录为准。下表记录发布状态，插件与桌面端的组合兼容性待实测。
 
