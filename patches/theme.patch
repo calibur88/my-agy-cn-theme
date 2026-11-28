@@ -77,6 +77,15 @@
          return out;
        }
  
+@@ -824,7 +826,7 @@
+       }
+ 
+       /* ---------------- other pools ---------------- */
+-      function buildOtherPoolHtml(group, style, isZh, nowMs) {
++      function buildOtherPoolHtml(group, style, isZh, nowMs, activeStyle) {
+         const entries = windowEntries(group);
+         const name = '<span class="ag-quota-o-name">' + escHtml(group.shortLabel) + '</span>';
+         const idle = '<em>' + (isZh ? '未在使用' : 'Idle') + '</em>';
 @@ -839,7 +841,7 @@
                  '"><span class="ag-quota-o-ring">' +
                  buildRingSvgHtml(e.b.pct, lvl, 18) +
@@ -117,19 +126,57 @@
                  buildContinuousBarHtml(e.b.pct, lvl, 'ag-quota-mb') +
                  '<b>' +
                  e.b.pct +
-@@ -940,10 +942,10 @@
-             const lvl = classifyQuotaLevel(e.b.pct);
-             const t = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
-             return (
+@@ -934,31 +936,17 @@
+             .join('');
+           return '<div class="ag-quota-o" data-ostyle="rows"><div class="ag-quota-o-hd">' + name + idle + '</div>' + rows + '</div>';
+         }
+-        // default: labelled lines
+-        const items = entries
+-          .map((e) => {
+-            const lvl = classifyQuotaLevel(e.b.pct);
+-            const t = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
+-            return (
 -              '<div class="ag-quota-o-col" data-level="' +
-+              '<div class="ag-quota-o-col" data-window="' + e.label + '" data-level="' +
-               lvl +
-               '"><span class="ag-quota-oi">' +
+-              lvl +
+-              '"><span class="ag-quota-oi">' +
 -              wl(e.label) +
-+              wl(e.label === '7d' && isZh ? '7d 周额度' : e.label) +
-               buildContinuousBarHtml(e.b.pct, lvl, 'ag-quota-mb') +
-               '<b>' +
-               e.b.pct +
+-              buildContinuousBarHtml(e.b.pct, lvl, 'ag-quota-mb') +
+-              '<b>' +
+-              e.b.pct +
+-              '%</b></span><em class="ag-quota-o-time">' +
+-              escHtml(t) +
+-              '</em></div>'
+-            );
+-          })
+-          .join('');
++        // Default: reuse the current pool's typography, layout and graphic style.
++        const minPct = entries.reduce((m, e) => Math.min(m, e.b.pct), 100);
+         return (
+-          '<div class="ag-quota-o" data-ostyle="lines"><div class="ag-quota-o-hd">' +
+-          name +
+-          idle +
+-          '</div><div class="ag-quota-o-grid">' +
+-          items +
++          '<div class="ag-quota-o" data-ostyle="lines"><div class="ag-quota-hd" data-level="' +
++          classifyQuotaLevel(minPct) +
++          '"><span class="ag-quota-hd-dot"></span><span class="ag-quota-hd-name">' +
++          escHtml(group.shortLabel) +
++          '</span><span class="ag-quota-hd-model">' +
++          (isZh ? '未在使用' : 'Idle') +
++          '</span></div><div class="ag-quota-body">' +
++          buildActiveBodyHtml(group, activeStyle, isZh, nowMs) +
+           '</div></div>'
+         );
+       }
+@@ -972,7 +960,7 @@
+           for (let i = 0; i < groups.length; i++) {
+             if (i === activeIdx) continue;
+             if (!groups[i].fiveHour && !groups[i].weekly) continue;
+-            others += buildOtherPoolHtml(groups[i], oStyle, isZh, nowMs);
++            others += buildOtherPoolHtml(groups[i], oStyle, isZh, nowMs, style);
+           }
+           if (others) html += '<div class="ag-quota-sep"></div>' + others;
+         }
 --- a/core/runtime/75-settings-ui.js
 +++ b/core/runtime/75-settings-ui.js
 @@ -396,7 +396,7 @@
@@ -152,6 +199,15 @@
              modMetrics: '实时会话状态与用量统计',
              modMetricsDesc: '底部四态状态指示、一/二级明细面板与每轮对话尾部统计',
              modQuota: '模型额度（状态栏面板）',
+@@ -426,7 +426,7 @@
+             quotaStyleHint: '正在使用的池子，显示具体数值与重置时间',
+             quotaOtherLbl: '其他模型池',
+             quotaOtherHint: '可与当前池样式自由组合，也可不显示',
+-            qOtherLines: '标签细线',
++            qOtherLines: '跟随当前',
+             qOtherText: '纯文字',
+             qOtherSegments: '迷你分段',
+             qOtherRings: '迷你环',
 @@ -523,8 +523,8 @@
            secCore: 'Core Modules',
            modTheme: 'Codex Light & Dark Theme',
@@ -163,6 +219,15 @@
            modMetrics: 'Live Session Status & Telemetry',
            modMetricsDesc: 'Bottom 4-state status indicator, expandable L1/L2 panels, and per-turn footer stats',
            modQuota: 'Model Quota (Panel)',
+@@ -535,7 +535,7 @@
+           quotaStyleHint: 'The pool in use, with exact values and reset time',
+           quotaOtherLbl: 'Other Pools',
+           quotaOtherHint: 'Mix freely with the active style, or hide',
+-          qOtherLines: 'Lines',
++          qOtherLines: 'Match current',
+           qOtherText: 'Text',
+           qOtherSegments: 'Mini Segments',
+           qOtherRings: 'Mini Rings',
 @@ -2009,10 +2009,10 @@
            '</label><div class="ag-s-row-desc">' +
            escHtml(s.modI18nDesc) +
@@ -203,18 +268,6 @@
              kbd.addEventListener('mousedown', (ev) => {
                ev.preventDefault();
                ev.stopPropagation();
---- a/core/styles/35-quota.css
-+++ b/core/styles/35-quota.css
-@@ -596,3 +596,9 @@
- .ag-quota-tt .ag-quota-oi em:empty {
-   display: none;
- }
-+
-+/* Downstream: keep inactive Claude/GPT weekly quota readable in narrow sidebars. */
-+#ag-quota .ag-quota-o[data-ostyle="lines"] .ag-quota-o-grid { grid-template-columns: minmax(0, 1fr); gap: 3px; }
-+#ag-quota .ag-quota-o[data-ostyle="lines"] .ag-quota-oi { display: grid; grid-template-columns: 64px minmax(20px, 1fr) 36px; }
-+#ag-quota .ag-quota-o[data-ostyle="lines"] .ag-quota-wl { width: auto; white-space: nowrap; }
-+#ag-quota .ag-quota-o[data-ostyle="lines"] .ag-quota-o-time { text-align: right; }
 --- a/install.mjs
 +++ b/install.mjs
 @@ -268,6 +268,7 @@
@@ -268,13 +321,25 @@
    assert.ok(quotaEl.innerHTML.includes('当前') && quotaEl.innerHTML.includes('Opus 5.5'), 'Active pool header shows badge and model');
    assert.ok(quotaEl.innerHTML.includes('90<small>%</small>'), 'Active pool shows exact percentage');
    assert.equal(quotaEl.getAttribute('data-ostyle'), 'lines');
-@@ -579,6 +580,9 @@
+@@ -578,7 +579,20 @@
+   sandbox.__ag_set_quota_other_style('rings');
    assert.ok(quotaEl.innerHTML.includes('ag-quota-o-rcol') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Rings other-pool style must include concrete reset times');
    sandbox.__ag_set_quota_other_style('lines');
-   assert.ok(quotaEl.innerHTML.includes('ag-quota-o-grid') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Lines other-pool style must include concrete reset times');
-+  assert.ok(quotaEl.innerHTML.includes('data-window="7d"') && quotaEl.innerHTML.includes('7d 周额度'), 'Inactive Claude/GPT pool must expose a distinct weekly quota row');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-o-grid') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Lines other-pool style must include concrete reset times');
++  for (const [style, marker] of [
++    ['segments', 'ag-quota-bar'], ['bar', 'ag-quota-cbar-main'],
++    ['rings', 'ag-quota-ring-svg'], ['gauge', 'ag-quota-gauge-svg'],
++    ['dots', 'ag-quota-dots'], ['compact', 'ag-quota-vticks']
++  ]) {
++    sandbox.__ag_set_quota_style(style);
++    const idlePool = quotaEl.innerHTML.slice(quotaEl.innerHTML.indexOf('Claude·GPT'));
++    assert.ok(idlePool.includes(marker), 'Inactive Claude/GPT must follow current style: ' + style);
++    assert.ok(idlePool.indexOf('>7d<') < idlePool.indexOf('>5h<'), 'Weekly remains above five-hour in ' + style);
++  }
++  sandbox.__ag_set_quota_style('segments');
 +  const inactiveClaude = quotaEl.innerHTML.slice(quotaEl.innerHTML.indexOf('Claude·GPT'));
-+  assert.ok(inactiveClaude.indexOf('data-window="7d"') < inactiveClaude.indexOf('data-window="5h"'), 'Inactive Claude/GPT pool shows weekly quota before five-hour quota');
++  assert.ok(inactiveClaude.includes('ag-quota-head') && inactiveClaude.includes('ag-quota-pct') && inactiveClaude.includes('ag-quota-time'), 'Inactive pool shares the active pool label, percentage and reset-time layout');
++  assert.ok(!inactiveClaude.includes('7d 周额度') && !inactiveClaude.includes('ag-quota-mb'), 'Matching style uses short period chips and full-size segmented bars');
    sandbox.__ag_set_quota_other_style('rows');
    assert.ok(quotaEl.innerHTML.includes('ag-quota-orow'));
  
