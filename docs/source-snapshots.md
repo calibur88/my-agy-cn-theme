@@ -39,21 +39,23 @@ python scripts/verify_release.py dist
 
 下载对应 Release 的两份源码 ZIP，使用该版本的主仓脚本，或解压同一 Release 的 `downstream-patched` 工具包。需要 Python、Git、Node.js；本地 ZIP 模式不访问上游网络。
 
+下面从仓库根目录运行。`./example-backups/` 是示例目录，使用时换成实际存放快照和官方原版 `app.asar` 的路径。
+
 ```powershell
 # 只恢复主题上游；路径支持空格和任意绝对位置
-python scripts/manage.py prepare --kind theme --upstream-zip "D:/备份/upstream-source-68d2fa75086e.zip"
+python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-68d2fa75086e.zip"
 
 # 同时恢复两个上游；可重复传入参数，顺序不限
-python scripts/manage.py prepare --upstream-zip "D:/备份/upstream-source-68d2fa75086e.zip" --upstream-zip "D:/备份/upstream-source-d65e55ca485b.zip"
+python scripts/manage.py prepare --upstream-zip "./example-backups/upstream-source-68d2fa75086e.zip" --upstream-zip "./example-backups/upstream-source-d65e55ca485b.zip"
 
 # 完全离线运行上游回归
-python scripts/manage.py check --upstream-zip "D:/备份/upstream-source-68d2fa75086e.zip" --upstream-zip "D:/备份/upstream-source-d65e55ca485b.zip"
+python scripts/manage.py check --upstream-zip "./example-backups/upstream-source-68d2fa75086e.zip" --upstream-zip "./example-backups/upstream-source-d65e55ca485b.zip"
 
 # 直接离线构建本体汉化；不会安装或重启客户端
-python scripts/manage.py build-localization --asar "D:/备份/app.asar" --upstream-zip "D:/备份/upstream-source-d65e55ca485b.zip"
+python scripts/manage.py build-localization --asar "./example-backups/app.asar" --upstream-zip "./example-backups/upstream-source-d65e55ca485b.zip"
 
 # 安装主题也支持本地快照
-python scripts/manage.py install-theme --upstream-zip "D:/备份/upstream-source-68d2fa75086e.zip"
+python scripts/manage.py install-theme --upstream-zip "./example-backups/upstream-source-68d2fa75086e.zip"
 ```
 
 一旦指定任意 `--upstream-zip`，本次命令所需组件都必须有本地 ZIP；缺少另一份会明确报错，不会悄悄联网补拉。也接受 SHA-256 与锁文件一致的原始 GitHub 下载 ZIP。

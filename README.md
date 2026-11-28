@@ -48,11 +48,14 @@ python scripts/manage.py clean
 
 ```powershell
 python scripts/manage.py snapshot
-python scripts/manage.py prepare --kind theme --upstream-zip "D:/备份/upstream-source-68d2fa75086e.zip"
+python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-68d2fa75086e.zip"
 ```
 
-指定本地 ZIP 后不再联网拉取。恢复两个上游可重复传入 `--upstream-zip`。完整的附件说明、离线构建和发布步骤见 [源码快照与离线恢复](docs/source-snapshots.md)。
+将 `./example-backups/` 换成实际存放快照的目录。指定本地 ZIP 后不再联网拉取。恢复两个上游可重复传入 `--upstream-zip`。完整的附件说明、离线构建和发布步骤见 [源码快照与离线恢复](docs/source-snapshots.md)。
 
+## 相关笔记
+
+插件版本、安装方式以及搜索和记忆设置见 [DeepSeek Harness（DSH）桌面端插件配置](docs/dsh-plugins.md)。
 
 ## 维护
 
