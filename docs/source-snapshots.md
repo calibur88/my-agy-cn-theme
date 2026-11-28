@@ -4,19 +4,19 @@
 
 ## 发布附件
 
-每次推送 `v*` 版本标签，Release 工作流会检查两个固定提交、运行回归、打包并核验离线重建，然后上传：
+手动触发 Release 工作流并指定已有 `v*` 标签后，流程会检查两个固定提交、运行回归、打包并核验离线重建，然后上传。普通提交及标签推送不会自动创建 Release：
 
 | 附件 | 内容 |
 |---|---|
-| `upstream-source-dc11c2b49739.zip` | 未打补丁的主题上游源码 |
-| `upstream-source-a395dc124f43.zip` | 未打补丁的本体汉化上游源码 |
+| `upstream-source-68d2fa75086e.zip` | 未打补丁的主题上游源码 |
+| `upstream-source-d65e55ca485b.zip` | 未打补丁的本体汉化上游源码 |
 | `downstream-patched-<下游短提交>.zip` | 下游脚本、配置、补丁、已定制主题安装器与汉化引擎 |
 | `release-manifest.json` | 完整提交号、目标版本、各 ZIP 大小与 SHA-256 |
 | `SHA256SUMS` | 所有 ZIP 与发布清单的 SHA-256 |
 
 源码快照名称使用上游提交前 12 位，内部 `_upstream_snapshot.json` 保存完整提交号和源码树校验值。所有层级的 `.git` 文件与目录都剔除；`.gitignore`、`.gitattributes` 等正常源码文件保留。快照取自原始下载包，不从已经打补丁的目录反向备份。
 
-成品工具包的 `patched/theme` 排除了重复本体翻译和输入预测模块；`patched/localization` 是已打补丁的汉化引擎。工具包不含 Antigravity 客户端二进制，构建本体汉化仍需对应版本的官方原版 `app.asar`。
+成品工具包的 `patched/theme` 排除了重复本体翻译和输入预测模块；`patched/localization` 是已打补丁的汉化引擎，排除上游自带的 app.asar.ready、app.asar.unpacked、extracted 和旧 release-assets。构建本体汉化仍需对应版本的官方原版 `app.asar`。未打补丁源码快照保留上游原始内容，和可用工具包分开保存。
 
 同一版本重新运行发布时，已有附件先下载比对，相同则跳过，不同则失败并要求使用新版本；不会覆盖已有时间胶囊。
 
@@ -41,19 +41,19 @@ python scripts/verify_release.py dist
 
 ```powershell
 # 只恢复主题上游；路径支持空格和任意绝对位置
-python scripts/manage.py prepare --kind theme --upstream-zip "D:/备份/upstream-source-dc11c2b49739.zip"
+python scripts/manage.py prepare --kind theme --upstream-zip "D:/备份/upstream-source-68d2fa75086e.zip"
 
 # 同时恢复两个上游；可重复传入参数，顺序不限
-python scripts/manage.py prepare --upstream-zip "D:/备份/upstream-source-dc11c2b49739.zip" --upstream-zip "D:/备份/upstream-source-a395dc124f43.zip"
+python scripts/manage.py prepare --upstream-zip "D:/备份/upstream-source-68d2fa75086e.zip" --upstream-zip "D:/备份/upstream-source-d65e55ca485b.zip"
 
 # 完全离线运行上游回归
-python scripts/manage.py check --upstream-zip "D:/备份/upstream-source-dc11c2b49739.zip" --upstream-zip "D:/备份/upstream-source-a395dc124f43.zip"
+python scripts/manage.py check --upstream-zip "D:/备份/upstream-source-68d2fa75086e.zip" --upstream-zip "D:/备份/upstream-source-d65e55ca485b.zip"
 
 # 直接离线构建本体汉化；不会安装或重启客户端
-python scripts/manage.py build-localization --asar "D:/备份/app.asar" --upstream-zip "D:/备份/upstream-source-a395dc124f43.zip"
+python scripts/manage.py build-localization --asar "D:/备份/app.asar" --upstream-zip "D:/备份/upstream-source-d65e55ca485b.zip"
 
 # 安装主题也支持本地快照
-python scripts/manage.py install-theme --upstream-zip "D:/备份/upstream-source-dc11c2b49739.zip"
+python scripts/manage.py install-theme --upstream-zip "D:/备份/upstream-source-68d2fa75086e.zip"
 ```
 
 一旦指定任意 `--upstream-zip`，本次命令所需组件都必须有本地 ZIP；缺少另一份会明确报错，不会悄悄联网补拉。也接受 SHA-256 与锁文件一致的原始 GitHub 下载 ZIP。
@@ -65,10 +65,10 @@ python scripts/manage.py install-theme --upstream-zip "D:/备份/upstream-source
 ## 发布与清理
 
 ```powershell
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
-也可在 Actions 的 Release 工作流中填写已存在的版本标签手动运行。只有发布任务具有 `contents: write`；构建和回归任务仅只读。上传功能使用 GitHub 自带 CLI 的 [Release 创建](https://cli.github.com/manual/gh_release_create)与[附件上传](https://cli.github.com/manual/gh_release_upload)命令。
+随后在 Actions 的 Release 工作流中填写已存在的版本标签并手动运行。只有发布任务具有 `contents: write`；构建和回归任务仅只读。上传功能使用 GitHub 自带 CLI 的 [Release 创建](https://cli.github.com/manual/gh_release_create)与[附件上传](https://cli.github.com/manual/gh_release_upload)命令。
 
 默认 `.work` 内容可用 `python scripts/manage.py clean` 清理；手动指定的 `dist` 或外部备份目录由维护者保管，不会被该清理命令删除。源码 ZIP、成品 ZIP 和 `dist/` 已忽略，提交时仍应检查暂存区。

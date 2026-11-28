@@ -27,6 +27,12 @@ def verify(output):
         with zipfile.ZipFile(path) as archive:
             if any('.git' in Path(name).parts for name in archive.namelist()):
                 raise ValueError('Git cache found in release ZIP')
+            if asset['name'].startswith('downstream-patched-'):
+                for name in archive.namelist():
+                    parts=Path(name).parts
+                    if '/patched/localization/' in name and ('extracted' in parts or 'release-assets' in parts
+                            or any(part.lower().startswith('app.asar') for part in parts)):
+                        raise ValueError('Old upstream client payload found in tool bundle: '+name)
     archives=local_archives([output/('upstream-source-'+manage.LOCK[k]['commit'][:12]+'.zip') for k in KINDS],KINDS,manage.LOCK)
     expected={kind:file_hashes(manage.prepare(kind)) for kind in KINDS}
     with tempfile.TemporaryDirectory(prefix='offline-restore-',dir=manage.WORK) as temporary:

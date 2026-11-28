@@ -6,6 +6,16 @@ from pathlib import Path
 from upstream import KINDS, snapshot, write_zip
 
 
+def is_tool_file(kind, relative):
+    parts = relative.parts
+    if '.git' in parts or relative.name == '.downstream-ready':
+        return False
+    if kind == 'localization' and (parts[0] in {'extracted', 'release-assets'}
+            or any(part.lower().startswith('app.asar') for part in parts)):
+        return False
+    return True
+
+
 def package_release(output, archives=None):
     import manage
 
@@ -25,7 +35,7 @@ def package_release(output, archives=None):
     for kind, directory in [('theme',theme), ('localization',sources['localization'])]:
         for file in sorted(directory.rglob('*')):
             relative = file.relative_to(directory)
-            if file.is_file() and '.git' not in relative.parts and relative.name != '.downstream-ready':
+            if file.is_file() and is_tool_file(kind, relative):
                 files['patched/'+kind+'/'+relative.as_posix()] = file.read_bytes()
     files['BUNDLE.md'] = (
         '# Patched downstream tools\n\n'

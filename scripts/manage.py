@@ -144,6 +144,11 @@ def clean():
     print('Removed temporary upstream sources, downloads and build outputs.')
 
 
+def known_localization(current_sha, version, original_sha, records):
+    return any(record.get('clientVersion')==version and record.get('originalSha256')==original_sha
+               and record.get('localizedSha256')==current_sha for record in records)
+
+
 def install_localization(target):
     target=Path(target).resolve()
     artifact_path=WORK/'build/app.asar.ready'
@@ -155,30 +160,43 @@ def install_localization(target):
     artifact=Asar(artifact_path)
     if current.sha256==artifact.sha256:
         print('Matching localization is already installed.');return
-    if current.sha256!=receipt['originalSha256'] or current.version!=LOCK['targetClient'] or artifact.version!=current.version:
+    records=[]
+    installed_receipt=target.with_name('app.asar.downstream-receipt.json')
+    for record_path in [installed_receipt, ROOT/'docs'/('validation-'+current.version+'.json')]:
+        if record_path.is_file():records.append(json.loads(record_path.read_text(encoding='utf-8')))
+    is_original=current.sha256==receipt['originalSha256']
+    recognized=known_localization(current.sha256,current.version,receipt['originalSha256'],records)
+    if (not (is_original or recognized) or current.version!=LOCK['targetClient']
+            or artifact.version!=current.version or artifact.sha256!=receipt['localizedSha256']):
         raise RuntimeError('Client changed or build version mismatches; no process stopped')
     artifact.validate(Path(str(target)+'.unpacked'))
     backup=target.with_name('app.asar.bak')
-    if backup.exists() and hashlib.sha256(backup.read_bytes()).hexdigest()!=current.sha256:
+    if backup.exists() and hashlib.sha256(backup.read_bytes()).hexdigest()!=receipt['originalSha256']:
         backup=target.with_name('app.asar.original-'+current.version+'.bak')
-    if backup.exists() and hashlib.sha256(backup.read_bytes()).hexdigest()!=current.sha256:
+    if backup.exists() and hashlib.sha256(backup.read_bytes()).hexdigest()!=receipt['originalSha256']:
         raise RuntimeError('Different backup exists; not overwriting')
-    if not backup.exists():shutil.copy2(target,backup)
-    if hashlib.sha256(backup.read_bytes()).hexdigest()!=current.sha256:raise RuntimeError('Backup check failed')
+    if not backup.exists():
+        if not is_original:raise RuntimeError('A clean matching official backup is required before updating localization')
+        shutil.copy2(target,backup)
+    if hashlib.sha256(backup.read_bytes()).hexdigest()!=receipt['originalSha256']:raise RuntimeError('Backup check failed')
     if os.name!='nt':raise RuntimeError('This downstream installer currently targets Windows')
     run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',ROOT/'scripts/stop-antigravity.ps1','-AppDirectory',target.parent.parent])
     staged=target.with_name('app.asar.downstream-staged')
+    staged_receipt=target.with_name('app.asar.downstream-receipt.tmp')
     if staged.exists():raise RuntimeError('Unexpected staged archive exists')
     try:
         shutil.copy2(artifact_path,staged)
         if Asar(staged).sha256!=artifact.sha256:raise RuntimeError('Staged check failed')
         os.replace(staged,target)
         if Asar(target).sha256!=artifact.sha256:raise RuntimeError('Installed check failed')
+        staged_receipt.write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        os.replace(staged_receipt,installed_receipt)
     except Exception:
-        shutil.copy2(backup,target)
+        target.write_bytes(current.data)
         raise
     finally:
         staged.unlink(missing_ok=True)
+        staged_receipt.unlink(missing_ok=True)
     subprocess.Popen([str(target.parent.parent/'Antigravity.exe'),'--remote-debugging-port=0'],
         cwd=target.parent.parent,
         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,

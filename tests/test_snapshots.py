@@ -10,6 +10,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
 import manage
 import upstream
+from release import is_tool_file
 
 
 class SnapshotTests(unittest.TestCase):
@@ -91,6 +92,20 @@ class SnapshotTests(unittest.TestCase):
         with mock.patch('urllib.request.urlretrieve',side_effect=AssertionError('Network forbidden')):
             with self.assertRaisesRegex(ValueError,'Offline mode needs a ZIP for: theme'):
                 upstream.local_archives([self.snapshot()],['theme','localization'],self.lock)
+
+
+    def test_tool_bundle_excludes_old_client_but_keeps_translation_engine(self):
+        for name in ['app.asar.ready','app.asar.unpacked/native.node','extracted/dist/main.js','release-assets/old.zip']:
+            with self.subTest(name=name):self.assertFalse(is_tool_file('localization',Path(name)))
+        self.assertTrue(is_tool_file('localization',Path('localize.js')))
+        self.assertTrue(is_tool_file('localization',Path('src/dictionary.js')))
+
+    def test_localization_update_requires_matching_known_version_and_original(self):
+        record={'clientVersion':'2.36.0','originalSha256':'official','localizedSha256':'known-patch'}
+        self.assertTrue(manage.known_localization('known-patch','2.36.0','official',[record]))
+        self.assertFalse(manage.known_localization('unknown-patch','2.36.0','official',[record]))
+        self.assertFalse(manage.known_localization('known-patch','2.37.0','official',[record]))
+        self.assertFalse(manage.known_localization('known-patch','2.36.0','different-official',[record]))
 
 
 if __name__ == '__main__':unittest.main()

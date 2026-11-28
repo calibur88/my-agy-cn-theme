@@ -35,7 +35,7 @@
        telemetryLayout,
 --- a/core/daemon/prompt-suggest.mjs
 +++ b/core/daemon/prompt-suggest.mjs
-@@ -303,6 +303,7 @@
+@@ -304,6 +304,7 @@
        ? [
            path.join(homedir, '.local', 'bin', 'agy.exe'),
            path.join(homedir, '.local', 'bin', 'agy.cmd'),
@@ -363,7 +363,7 @@
 +});
 --- a/tests/settings-ui.test.mjs
 +++ b/tests/settings-ui.test.mjs
-@@ -1876,3 +1876,14 @@
+@@ -1913,3 +1913,14 @@
      await new Promise((resolve) => server.close(resolve));
    }
  });
