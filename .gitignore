@@ -4,3 +4,9 @@ __pycache__/
 *.log
 app.asar*
 *.bak
+dist/
+upstream-source-*.zip
+downstream-patched-*.zip
+*.zip
+release-manifest.json
+SHA256SUMS

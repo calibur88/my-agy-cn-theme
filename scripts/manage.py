@@ -6,10 +6,9 @@ import os
 import shutil
 import subprocess
 import sys
-import urllib.request
-import zipfile
 from pathlib import Path
 from asar import Asar
+from upstream import KINDS, local_archives, source_archive, snapshot, verified_source
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / '.work'
@@ -22,38 +21,25 @@ def run(args, cwd=None, capture=False):
     return result.stdout if capture else ''
 
 
-def prepare(kind):
+def prepare(kind, archives=None):
     info = LOCK[kind]
     directory = WORK / kind
     marker = directory / '.downstream-ready'
     patch = ROOT / 'patches' / (kind + '.patch')
-    signature = info['commit'] + hashlib.sha256(patch.read_bytes()).hexdigest()
+    signature = info['commit'] + info['sourceTreeSha256'] + hashlib.sha256(patch.read_bytes()).hexdigest()
+    if archives is not None:
+        if kind not in archives:raise ValueError('Offline ZIP missing: ' + kind)
+        verified_source(archives[kind], kind, LOCK)
     if marker.is_file() and marker.read_text() == signature:
         return directory
     if directory.exists():
         shutil.rmtree(directory)
     WORK.mkdir(exist_ok=True)
-    archive = WORK / (kind + '.zip')
-    url = f"https://codeload.github.com/{info['repository']}/zip/{info['commit']}"
-    urllib.request.urlretrieve(url, archive)
-    expected = info.get('archiveSha256')
-    if expected and hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
-        raise RuntimeError('Pinned upstream archive checksum differs: ' + kind)
-    with zipfile.ZipFile(archive) as bundle:
-        prefix = bundle.namelist()[0].split('/')[0] + '/'
-        directory.mkdir()
-        for entry in bundle.infolist():
-            relative = entry.filename.removeprefix(prefix)
-            if not relative:
-                continue
-            target = (directory / relative).resolve()
-            if not target.is_relative_to(directory.resolve()):
-                raise RuntimeError('Unsafe upstream archive path')
-            if entry.is_dir():
-                target.mkdir(parents=True, exist_ok=True)
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(bundle.read(entry))
+    _, files = source_archive(kind, WORK, LOCK, archives)
+    for name, data in files.items():
+        target = directory / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
     run(['git', 'init', '-q', directory])
     if patch.stat().st_size:
         run(['git', 'apply', '--ignore-space-change', '--ignore-whitespace', patch], cwd=directory)
@@ -63,8 +49,8 @@ def prepare(kind):
     return directory
 
 
-def check(kind):
-    source = prepare(kind)
+def check(kind, archives=None):
+    source = prepare(kind, archives)
     if kind == 'theme':
         run(['npm.cmd' if os.name == 'nt' else 'npm', 'run', 'check'], cwd=source)
         run(['npm.cmd' if os.name == 'nt' else 'npm', 'test'], cwd=source)
@@ -72,9 +58,7 @@ def check(kind):
         run(['node', 'tests/run-all-tests.js'], cwd=source)
 
 
-def install_theme():
-    source = prepare('theme')
-    stage = WORK / 'theme-install'
+def stage_theme(source, stage):
     if stage.exists():
         shutil.rmtree(stage)
     stage.mkdir()
@@ -86,6 +70,19 @@ def install_theme():
         'core/daemon/prompt-suggest.mjs', 'core/runtime/70-prompt-suggestions.js', 'core/styles/40-prompt-suggestions.css']
     for name in excluded:
         (stage / name).unlink(missing_ok=True)
+    config_path = stage / 'user/config.json'
+    config = json.loads(config_path.read_text(encoding='utf-8-sig'))
+    defaults = json.loads((ROOT / 'config/theme.json').read_text(encoding='utf-8'))
+    config.update({k:v for k,v in defaults.items() if k != 'modules'})
+    config.setdefault('modules', {}).update(defaults['modules'])
+    config_path.write_text(json.dumps(config,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    run(['node', stage/'install.mjs', 'build-manifest'], cwd=stage)
+    return stage
+
+
+def install_theme(archives=None):
+    source = prepare('theme', archives)
+    stage = stage_theme(source, WORK / 'theme-install')
     target = Path.home() / '.gemini/antigravity/codex-theme'
     target.mkdir(parents=True, exist_ok=True)
     run(['node', '--disable-warning=ExperimentalWarning', stage/'install.mjs', 'install', '--only', 'theme,metrics,fixes', '--minimal'], cwd=target)
@@ -108,8 +105,8 @@ def default_asar():
     return Path(os.environ['LOCALAPPDATA']) / 'Programs/antigravity/resources/app.asar'
 
 
-def build_localization(input_path):
-    source = prepare('localization')
+def build_localization(input_path, archives=None):
+    source = prepare('localization', archives)
     original = Asar(input_path)
     if original.version != LOCK['targetClient']:
         raise RuntimeError(f'Expected client {LOCK["targetClient"]}, found {original.version}; update the lock and audit first')
@@ -191,14 +188,26 @@ def install_localization(target):
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command',choices=['prepare','check','install-theme','build-localization','install-localization','clean'])
+    parser.add_argument('command',choices=['prepare','check','snapshot','package-release','install-theme','build-localization','install-localization','clean'])
     parser.add_argument('--kind',choices=['theme','localization','all'],default='all')
     parser.add_argument('--asar',type=Path)
+    parser.add_argument('--upstream-zip',type=Path,action='append',default=[],help='Pristine local source ZIP; repeat for both upstreams; disables downloads')
+    parser.add_argument('--output-dir',type=Path,default=WORK/'release')
     args=parser.parse_args()
+    kinds = [args.kind] if args.kind != 'all' else list(KINDS)
+    if args.command == 'install-theme':kinds=['theme']
+    if args.command == 'build-localization':kinds=['localization']
+    if args.command == 'package-release':kinds=list(KINDS)
+    archives = local_archives(args.upstream_zip, kinds, LOCK) if args.upstream_zip else None
     if args.command in ['prepare','check']:
         for kind in (['theme','localization'] if args.kind=='all' else [args.kind]):
-            (prepare if args.command=='prepare' else check)(kind)
-    elif args.command=='install-theme':install_theme()
-    elif args.command=='build-localization':build_localization(args.asar or default_asar())
+            (prepare if args.command=='prepare' else check)(kind, archives)
+    elif args.command=='snapshot':
+        for kind in kinds:print(snapshot(kind, WORK, LOCK, args.output_dir, archives))
+    elif args.command=='package-release':
+        from release import package_release
+        package_release(args.output_dir, archives)
+    elif args.command=='install-theme':install_theme(archives)
+    elif args.command=='build-localization':build_localization(args.asar or default_asar(), archives)
     elif args.command=='install-localization':install_localization(args.asar or default_asar())
     elif args.command=='clean':clean()

@@ -42,6 +42,17 @@ python scripts/manage.py clean
 
 插件安装到 `~/.gemini/antigravity/codex-theme`。客户端原版备份保存在其 resources 目录。恢复本体时退出客户端，用同版本备份还原 `app.asar`。
 
+## 源码时间胶囊
+
+每次发布 `v*` 版本标签，自动把两份**未打补丁的固定提交源码 ZIP** 和独立命名的定制工具包上传到 GitHub Release。快照剔除 `.git`，按主仓锁文件校验完整提交及源码树；上游源码不进入主仓历史。
+
+```powershell
+python scripts/manage.py snapshot
+python scripts/manage.py prepare --kind theme --upstream-zip "D:/备份/upstream-source-dc11c2b49739.zip"
+```
+
+指定本地 ZIP 后不再联网拉取。恢复两个上游可重复传入 `--upstream-zip`。完整的附件说明、离线构建和发布步骤见 [源码快照与离线恢复](docs/source-snapshots.md)。
+
 
 ## 维护
 

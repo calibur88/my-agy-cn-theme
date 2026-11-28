@@ -1,0 +1,96 @@
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
+import manage
+import upstream
+
+
+class SnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.files = {'example.txt':b'original\n','LICENSE':b'MIT\n'}
+        self.original = self.root/'original.zip'
+        with zipfile.ZipFile(self.original,'w') as z:
+            for name,data in self.files.items():z.writestr('upstream/'+name,data)
+            z.writestr('upstream/.git/config',b'private cache')
+            z.writestr('upstream/nested/.git/objects/test',b'cache')
+        info = {'repository':'example/source','commit':'a'*40,
+                'archiveSha256':hashlib.sha256(self.original.read_bytes()).hexdigest(),
+                'sourceTreeSha256':upstream.tree_hash(self.files)}
+        self.lock = {'localization':info,'theme':{**info,'repository':'other/source','commit':'b'*40,'sourceTreeSha256':'c'*64}}
+
+    def snapshot(self):
+        return upstream.snapshot('localization',self.root/'work',self.lock,self.root/'out',{'localization':self.original})
+
+    def test_pristine_snapshot_is_deterministic_and_git_free(self):
+        path=self.snapshot()
+        first=path.read_bytes()
+        self.snapshot()
+        self.assertEqual(first,path.read_bytes())
+        with zipfile.ZipFile(path) as z:
+            self.assertFalse(any('.git' in Path(name).parts for name in z.namelist()))
+        self.assertEqual(upstream.verified_source(path,'localization',self.lock),self.files)
+
+    def rewrite(self, changes):
+        path=self.snapshot()
+        with zipfile.ZipFile(path) as z:contents={name:z.read(name) for name in z.namelist()}
+        for name,data in changes(contents).items():contents[name]=data
+        with zipfile.ZipFile(path,'w') as z:
+            for name,data in contents.items():z.writestr(name,data)
+        return path
+
+    def test_modified_source_rejected_even_with_plausible_metadata(self):
+        path=self.rewrite(lambda files:{next(name for name in files if name.endswith('/example.txt')):b'tampered\n'})
+        with self.assertRaisesRegex(ValueError,'Source tree'):upstream.verified_source(path,'localization',self.lock)
+
+    def test_wrong_commit_rejected(self):
+        def change(files):
+            name=next(n for n in files if n.endswith('/'+upstream.METADATA))
+            value=json.loads(files[name]);value['commit']='f'*40
+            return {name:json.dumps(value).encode()}
+        with self.assertRaisesRegex(ValueError,'metadata'):upstream.verified_source(self.rewrite(change),'localization',self.lock)
+
+    def test_unsafe_paths_and_duplicates_rejected(self):
+        for name in ['source/../outside.txt','/absolute.txt','source/C:/drive.txt','source\\file.txt']:
+            with self.subTest(name=name):
+                path=self.root/'bad.zip'
+                with zipfile.ZipFile(path,'w') as z:
+                    entry=zipfile.ZipInfo('placeholder')
+                    entry.filename=name
+                    z.writestr(entry,b'bad')
+                with self.assertRaises(ValueError):upstream.read_archive(path)
+        path=self.root/'duplicate.zip'
+        with zipfile.ZipFile(path,'w') as z:
+            z.writestr('source/./example.txt',b'first')
+            z.writestr('source/example.txt',b'second')
+        with self.assertRaisesRegex(ValueError,'Duplicate'):upstream.read_archive(path)
+
+    def test_original_archive_requires_the_locked_download_hash(self):
+        self.lock['localization']['archiveSha256']='0'*64
+        with self.assertRaisesRegex(ValueError,'checksum'):upstream.verified_source(self.original,'localization',self.lock)
+
+    def test_offline_restore_applies_patch_without_any_download(self):
+        path=self.snapshot()
+        patches=self.root/'patches';patches.mkdir()
+        (patches/'localization.patch').write_text('--- a/example.txt\n+++ b/example.txt\n@@ -1 +1 @@\n-original\n+customized\n')
+        archives=upstream.local_archives([path],['localization'],self.lock)
+        with mock.patch.multiple(manage,ROOT=self.root,WORK=self.root/'restored',LOCK=self.lock), mock.patch('urllib.request.urlretrieve',side_effect=AssertionError('Network forbidden')):
+            directory=manage.prepare('localization',archives)
+            self.assertEqual((directory/'example.txt').read_text(),'customized\n')
+
+    def test_partial_local_inputs_never_fall_back_to_remote(self):
+        with mock.patch('urllib.request.urlretrieve',side_effect=AssertionError('Network forbidden')):
+            with self.assertRaisesRegex(ValueError,'Offline mode needs a ZIP for: theme'):
+                upstream.local_archives([self.snapshot()],['theme','localization'],self.lock)
+
+
+if __name__ == '__main__':unittest.main()

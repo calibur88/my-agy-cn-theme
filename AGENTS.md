@@ -2,6 +2,8 @@
 
 - 本仓库是独立下游，不是整份上游镜像。不提交上游源码、截图、依赖包或客户端归档。
 - 上游固定提交记在 upstreams.lock.json；差异保存在 patches/，构建与安装通过 scripts/manage.py。
+- 未打补丁源码快照仅存放临时目录或 Release 附件；不提交 ZIP 或解压源码。快照剔除所有 .git，离线恢复按锁文件 sourceTreeSha256 校验。
+- 版本发布随附两个 upstream-source-<短提交>.zip、独立 downstream-patched 工具包、清单和 SHA256SUMS；已发布快照不覆盖，内容变更使用新版本。
 - “插件汉化”仅控制插件自己的设置、额度、状态提示。本体汉化由社区汉化引擎单独构建；插件 modules.i18n 保持 false。
 - 排除输入预测：不部署预测引擎、运行时或样式，并隐藏对应设置项；modules.promptSuggestions 保持 false，避免生成预测会话。
 - 不捏造额度：显示本地官方数据，未提供的周期标记无数据。
