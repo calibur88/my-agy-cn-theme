@@ -10,13 +10,13 @@
      "View": "视图",
 --- a/src/dom-translator.js
 +++ b/src/dom-translator.js
-@@ -3998,6 +3998,10 @@
+@@ -4202,6 +4202,10 @@
  
    function isProtectedMarkdownElement(el) {
      if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
 +    // The downstream plugin owns its UI language; do not translate it twice.
 +    const pluginId = (el.getAttribute && el.getAttribute('id')) || el.id || '';
-+    if (/^ag-(?:settings-|quota(?:$|-)|live-metrics-|turn-metrics-|prompt-ghost-)/.test(pluginId)) return true;
++    if (/^ag-(?:settings-|quota(?:$|-)|live-metrics-|turn-metrics-|activity-|prompt-ghost-)/.test(pluginId)) return true;
 +    if (el.classList && (el.classList.contains('ag-live-metrics-pill') || el.classList.contains('ag-turn-metrics'))) return true;
      const tid = el.getAttribute ? el.getAttribute('data-testid') : null;
      if (tid && PROTECTED_MARKDOWN_TESTIDS.has(tid)) {
@@ -34,16 +34,18 @@
 +console.log('Downstream 2.36.0 exact UI phrases: '+Object.keys(expected).length+' passed');
 --- a/tests/ticket-58-chat-markdown-skip.test.js
 +++ b/tests/ticket-58-chat-markdown-skip.test.js
-@@ -360,4 +360,11 @@
+@@ -360,4 +360,13 @@
  markdownRootInChat.appendChild(mdCombinedP);
  assert.equal(tryCombinedSentenceTranslation(mdCombinedP), false, 'Markdown 正文内的元素直接调用 tryCombinedSentenceTranslation 必须跳过');
  
-+const pluginText = createText('Settings');
-+const pluginPane = createElement('div', { id: 'ag-settings-pane' }, [pluginText]);
-+pluginPane.parentElement = body;
-+assert.equal(shouldSkipNode(pluginText), true, '插件自身语言由独立开关控制');
-+translateNode(pluginPane);
-+assert.equal(pluginText.nodeValue, 'Settings', '本体汉化不得重写插件面板');
++for (const id of ['ag-settings-pane', 'ag-quota', 'ag-activity-view', 'ag-activity-options-menu']) {
++  const pluginText = createText('Settings');
++  const pluginPane = createElement('div', { id }, [pluginText]);
++  pluginPane.parentElement = body;
++  assert.equal(shouldSkipNode(pluginText), true, '插件自身语言由独立开关控制 ' + id);
++  translateNode(pluginPane);
++  assert.equal(pluginText.nodeValue, 'Settings', '本体汉化不得重写插件面板 ' + id);
++}
 +
  console.log('PASS: Ticket-58 AI 聊天正文、Markdown 预览与行内代码隔离测试全部通过！');
 --- a/tests/run-all-tests.js

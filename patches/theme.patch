@@ -8,7 +8,7 @@
    'metrics',
    'quota',
    'quotaSidebar',
-@@ -164,8 +165,6 @@
+@@ -165,8 +166,6 @@
    'customCss',
    'customJs'
  ]);
@@ -17,7 +17,7 @@
  const VALID_FONT_MODES = new Set(['global', 'split']);
  const VALID_SSH_HOST_RE = /^[a-zA-Z0-9_@][a-zA-Z0-9._:@-]{0,127}$/;
  const VALID_SUGGEST_MODEL_RE = /^[a-zA-Z0-9._:/-]{2,80}$/;
-@@ -211,12 +210,6 @@
+@@ -222,12 +221,6 @@
    }
    if (patch.telemetryCacheMode === 'session' || patch.telemetryCacheMode === 'step') {
      base.telemetryCacheMode = patch.telemetryCacheMode;
@@ -30,17 +30,17 @@
    }
    if (patch.fonts && typeof patch.fonts === 'object') {
      const prev = normalizeFontsConfig(base.fonts);
-@@ -270,8 +263,6 @@
+@@ -294,8 +287,6 @@
      preset: 'codex-pure-white',
      telemetryLayout: 'compact',
      telemetryCacheMode: 'session',
 -    quotaStyle: 'segments',
 -    quotaOtherStyle: 'lines',
+     activityView: normalizeActivityViewConfig({}),
      fonts: { mode: 'global', global: '', ui: '', chat: '', code: '' },
      contextLimit: 'auto',
-     manualContextLimit: 0,
-@@ -325,12 +316,11 @@
-     const userCfg = safeMode ? {} : readJsonSafe(path.join(USER_DIR, 'config.json'), {});
+@@ -351,12 +342,11 @@
+     const userCfg = safeMode ? {} : readJsonSafe(path.join(effectiveUserDir, 'config.json'), {});
      const enabled = safeMode ? true : userCfg.enabled !== false;
      const channel = cliChannel || userCfg.channel || 'auto';
 +    const pluginUiLanguage = (typeof userCfg.modules?.pluginUiChinese === 'boolean' ? userCfg.modules.pluginUiChinese : userCfg.pluginUiLanguage === 'zh-CN') ? 'zh-CN' : 'auto';
@@ -50,19 +50,19 @@
      const telemetryCacheMode = userCfg.telemetryCacheMode === 'step' ? 'step' : 'session';
 -    const quotaStyle = VALID_QUOTA_STYLES.has(userCfg.quotaStyle) ? userCfg.quotaStyle : 'segments';
 -    const quotaOtherStyle = VALID_QUOTA_OTHER_STYLES.has(userCfg.quotaOtherStyle) ? userCfg.quotaOtherStyle : 'lines';
-     const fonts = normalizeFontsConfig(safeMode ? {} : userCfg.fonts);
- 
-     const rawContextLimit = userCfg.contextLimit;
-@@ -429,8 +419,6 @@
+     const activityViewConfigured = Boolean(
+       !safeMode && userCfg && userCfg.activityView && typeof userCfg.activityView === 'object'
+     );
+@@ -462,8 +452,6 @@
        preset,
        telemetryLayout,
        telemetryCacheMode,
 -      quotaStyle,
 -      quotaOtherStyle,
+       activityView,
+       activityViewConfigured,
        fonts,
-       contextLimit,
-       manualContextLimit,
-@@ -500,10 +488,9 @@
+@@ -536,10 +524,9 @@
        .update(
          JSON.stringify({
            preset,
@@ -74,7 +74,7 @@
            fonts,
            promptSuggestionModel,
            sshHosts: activeConfig.sshHosts,
-@@ -523,12 +510,12 @@
+@@ -559,12 +546,12 @@
        coreHash: cachedCoreHash,
        daemonBootId,
        platform: process.platform,
@@ -86,18 +86,18 @@
        telemetryCacheMode,
 -      quotaStyle,
 -      quotaOtherStyle,
+       activityView,
+       activityViewConfigured,
        fonts,
-       cssText: baseCss,
-       customCss,
-@@ -542,8 +529,6 @@
+@@ -580,8 +567,6 @@
          preset,
          telemetryLayout,
          telemetryCacheMode,
 -        quotaStyle,
 -        quotaOtherStyle,
+         activityView,
          fonts,
          contextLimit,
-         promptSuggestionModel,
 --- a/core/daemon/prompt-suggest.mjs
 +++ b/core/daemon/prompt-suggest.mjs
 @@ -304,6 +304,7 @@
@@ -110,14 +110,14 @@
        : [
 --- a/core/runtime/00-head.js
 +++ b/core/runtime/00-head.js
-@@ -39,6 +39,8 @@
+@@ -40,6 +40,8 @@
    );
  
    const DEFAULT_PRESET = boot.preset || 'codex-pure-white';
 +  // Local preference: translate plugin-owned panels without enabling app localization.
 +  MODULES.pluginUiChinese = typeof MODULES.pluginUiChinese === 'boolean' ? MODULES.pluginUiChinese : (boot.pluginUiLanguage === 'zh-CN' || MODULES.i18n);
    const DEFAULT_EXCLUDE_I18N =
-     'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [class*="onyx-key"], .prose, .markdown, [class*="chat-message"], [class*="group/file-title"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid="conversation-navigator-turn"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-turn-metrics-tooltip, .ag-turn-metrics, #ag-quota, .ag-quota, #ag-quota-popover, .ag-prompt-ghost-overlay, .ag-prompt-ghost-text, .ag-prompt-ghost-kbd, #ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu, #ag-settings-font-menu';
+     'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [class*="onyx-key"], .prose, .markdown, [class*="chat-message"], [class*="group/file-title"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid="conversation-navigator-turn"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-turn-metrics-tooltip, .ag-turn-metrics, #ag-quota, .ag-quota, #ag-quota-popover, #ag-activity-toggle-btn, #ag-activity-view, #ag-activity-options-menu, #ag-activity-tooltip, .ag-prompt-ghost-overlay, .ag-prompt-ghost-text, .ag-prompt-ghost-kbd, #ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu, #ag-settings-font-menu';
  
 --- a/core/runtime/55-quota-ui.js
 +++ b/core/runtime/55-quota-ui.js
@@ -141,7 +141,7 @@
    function parseQuotaResetMs(resetTime) {
      if (!resetTime || typeof resetTime !== 'object') return null;
      const rawSec = resetTime.seconds;
-@@ -281,19 +274,6 @@
+@@ -284,19 +277,6 @@
      return out;
    }
  
@@ -161,7 +161,7 @@
    function formatQuotaCountdown(resetMs, remainingFraction, nowMs = Date.now()) {
      const frac = Number(remainingFraction);
      if (Number.isFinite(frac) && frac >= 0.9999) return '—';
-@@ -316,37 +296,27 @@
+@@ -319,37 +299,27 @@
      if (!Number.isFinite(resetMs) || resetMs <= 0) return '—';
      const diffMs = resetMs - nowMs;
      if (diffMs <= 0) return '—';
@@ -210,7 +210,7 @@
    }
  
    function formatQuotaModelShort(modelLabel) {
-@@ -359,7 +329,7 @@
+@@ -374,7 +344,7 @@
      return s.length > 18 ? s.slice(0, 17) + '…' : s;
    }
  
@@ -219,7 +219,7 @@
      if (!bucket) return '';
      const frac = Number(bucket.remainingFraction);
      if (Number.isFinite(frac) && frac >= 0.9999) {
-@@ -368,19 +338,16 @@
+@@ -383,19 +353,16 @@
      if (!Number.isFinite(bucket.resetMs) || bucket.resetMs <= 0) return '—';
      const diffMs = bucket.resetMs - nowMs;
      if (diffMs <= 0) return '—';
@@ -246,7 +246,7 @@
    }
  
    function hasExpiredQuotaBucket(groups, nowMs = Date.now()) {
-@@ -455,10 +422,6 @@
+@@ -470,10 +437,6 @@
        const FORCE_POLL_INTERVAL_MS = 180000;
        const WAKE_CACHE_COOLDOWN_MS = 10000;
        const CLICK_FORCE_COOLDOWN_MS = 5000;
@@ -257,7 +257,7 @@
  
        let disposed = false;
        let cachedService = null;
-@@ -489,7 +452,7 @@
+@@ -504,7 +467,7 @@
        }
  
        function isZhUi() {
@@ -266,7 +266,7 @@
        }
  
        function untapCloudCodeService() {
-@@ -602,7 +565,7 @@
+@@ -617,7 +580,7 @@
            el = document.createElement('div');
            el.id = 'ag-quota';
            el.className = 'ag-quota';
@@ -275,7 +275,7 @@
          }
          if (!el.__agQuotaClickBound && typeof el.addEventListener === 'function') {
            el.__agQuotaClickBound = true;
-@@ -646,73 +609,10 @@
+@@ -661,73 +624,10 @@
          );
        }
  
@@ -350,7 +350,7 @@
          return out;
        }
  
-@@ -737,71 +637,8 @@
+@@ -760,71 +660,8 @@
          );
        }
  
@@ -423,7 +423,7 @@
          return entries
            .map((e) => {
              const lvl = classifyQuotaLevel(e.b.pct);
-@@ -814,9 +651,9 @@
+@@ -837,9 +674,9 @@
                e.b.pct +
                '<small>%</small></b>' +
                '<span class="ag-quota-time">' +
@@ -435,7 +435,7 @@
                '</div>'
              );
            })
-@@ -824,158 +661,33 @@
+@@ -847,158 +684,33 @@
        }
  
        /* ---------------- other pools ---------------- */
@@ -613,7 +613,7 @@
          return html;
        }
  
-@@ -1077,29 +789,11 @@
+@@ -1100,29 +812,11 @@
  
          const el = ensureQuotaMount();
          if (!el) return;
@@ -647,7 +647,7 @@
  
        function applyQuotaResponse(res, nowMs = Date.now()) {
          if (disposed) return false;
-@@ -1288,12 +982,10 @@
+@@ -1311,12 +1005,10 @@
            window.removeEventListener('focus', onWake);
            document.removeEventListener('click', onDocClick, true);
            window.removeEventListener('popstate', onDocClick);
@@ -684,7 +684,7 @@
        }
  
        function getStrings() {
-@@ -414,30 +412,14 @@
+@@ -414,8 +412,8 @@
              secCore: '核心模块',
              modTheme: 'Codex 昼夜主题',
              modThemeDesc: '浅色纯白与中性炭灰深色配色，随 IDE 外观自动切换',
@@ -695,9 +695,10 @@
              modMetrics: '实时会话状态与用量统计',
              modMetricsDesc: '底部四态状态指示、一/二级明细面板与每轮对话尾部统计',
              modQuota: '模型额度（状态栏面板）',
-             modQuotaDesc: '在会话统计面板底部显示当前模型池的 5h / 7d 剩余额度',
-             quotaSidebarLbl: '模型额度（侧边栏）',
+@@ -424,22 +422,6 @@
              quotaSidebarDesc: '在「系统设置」上方常驻显示当前与其他模型池额度；侧栏折叠时自动隐藏',
+             modActivityView: '侧栏活动视图（Activity View）',
+             modActivityViewDesc: '在顶部栏增加活动视图按钮与 ⌥⌘U / Ctrl+Alt+U 快捷键，支持优先/日期分组、两行最新回复预览与筛选',
 -            quotaStyleLbl: '当前模型池',
 -            quotaStyleHint: '正在使用的池子，显示具体数值与重置时间',
 -            quotaOtherLbl: '其他模型池',
@@ -717,7 +718,7 @@
              secOptional: '可选增强',
              secOptionalHint: '默认关闭，按需开启',
              modSuggest: '输入框下一句预测',
-@@ -523,30 +505,14 @@
+@@ -525,8 +507,8 @@
            secCore: 'Core Modules',
            modTheme: 'Codex Light & Dark Theme',
            modThemeDesc: 'Pure white light and charcoal dark palettes that follow IDE appearance automatically',
@@ -728,9 +729,10 @@
            modMetrics: 'Live Session Status & Telemetry',
            modMetricsDesc: 'Bottom 4-state status indicator, expandable L1/L2 panels, and per-turn footer stats',
            modQuota: 'Model Quota (Panel)',
-           modQuotaDesc: 'Shows 5h / 7d remaining quota of the active pool at the bottom of the session stats panel',
-           quotaSidebarLbl: 'Model Quota (Sidebar)',
+@@ -535,22 +517,6 @@
            quotaSidebarDesc: 'Pins a quota block above Settings showing active and other pools; hidden when the sidebar collapses',
+           modActivityView: 'Sidebar Activity View',
+           modActivityViewDesc: 'Adds the Activity view toggle button and ⌥⌘U / Ctrl+Alt+U shortcut with Priority & daily grouping, 2-line previews, and filters',
 -          quotaStyleLbl: 'Active Pool',
 -          quotaStyleHint: 'The pool in use, with exact values and reset time',
 -          quotaOtherLbl: 'Other Pools',
@@ -750,7 +752,7 @@
            secOptional: 'Optional Enhancements',
            secOptionalHint: 'Off by default, opt-in',
            modSuggest: 'Prompt Suggestions',
-@@ -692,8 +658,6 @@
+@@ -696,8 +662,6 @@
            uiState.config = {
              telemetryLayout: res.config.telemetryLayout || uiState.config.telemetryLayout,
              telemetryCacheMode: res.config.telemetryCacheMode || uiState.config.telemetryCacheMode,
@@ -759,7 +761,7 @@
              fonts: res.config.fonts ? normalizeLocalFonts(res.config.fonts) : uiState.config.fonts,
              promptSuggestionModel: res.config.promptSuggestionModel || uiState.config.promptSuggestionModel,
              sshHosts: Array.isArray(res.config.sshHosts) ? res.config.sshHosts.slice() : uiState.config.sshHosts,
-@@ -887,18 +851,6 @@
+@@ -891,18 +855,6 @@
          }
          if (patch.telemetryLayout) uiState.config.telemetryLayout = patch.telemetryLayout;
          if (patch.telemetryCacheMode) uiState.config.telemetryCacheMode = patch.telemetryCacheMode;
@@ -778,7 +780,7 @@
          if (patch.fonts && typeof patch.fonts === 'object') {
            uiState.config.fonts = normalizeLocalFonts(Object.assign({}, uiState.config.fonts, patch.fonts));
            if (typeof window.__ag_apply_user_fonts === 'function') {
-@@ -1713,183 +1665,10 @@
+@@ -1717,183 +1669,10 @@
          const cfg = uiState.config;
          const mods = cfg.modules || {};
          const quotaOn = mods.quota !== false;
@@ -963,7 +965,7 @@
          const selInfo = findSelectedModelInfo(cfg.promptSuggestionModel);
          const savedActive = Boolean(window.__ag_settings_saved_until && Date.now() < window.__ag_settings_saved_until);
  
-@@ -2009,10 +1788,10 @@
+@@ -2013,10 +1792,10 @@
            '</label><div class="ag-s-row-desc">' +
            escHtml(s.modI18nDesc) +
            '</div></div>' +
@@ -976,7 +978,7 @@
            ' />' +
            '</div></div>' +
            '<div class="ag-s-row"><div class="ag-s-row-main">' +
-@@ -2051,36 +1830,6 @@
+@@ -2055,36 +1834,6 @@
            (quotaSidebarOn ? 'checked' : '') +
            ' />' +
            '</div>' +
@@ -1013,15 +1015,15 @@
            '</div>' +
            '</div>' +
            '</div>' +
-@@ -2096,6 +1845,7 @@
-           '</div>' +
-           '<div class="ag-s-card">' +
+@@ -2113,6 +1862,7 @@
+           ' />' +
+           '</div></div>' +
            // Prompt Suggestions
 +          (boot.promptSuggestionsAvailable === false ? '' :
            '<div class="ag-s-row">' +
            '<div class="ag-s-row-main">' +
            '<div class="ag-s-row-info">' +
-@@ -2162,6 +1912,7 @@
+@@ -2179,6 +1929,7 @@
            '</div>' +
            '</div>' +
            // SSH Remote
@@ -1029,7 +1031,7 @@
            '<div class="ag-s-row">' +
            '<div class="ag-s-row-main">' +
            '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-ssh">' +
-@@ -2574,24 +2325,6 @@
+@@ -2591,24 +2342,6 @@
              return;
            }
  
@@ -1150,7 +1152,7 @@
        formatQuotaCountdownLabel,
        formatQuotaModelShort,
        formatQuotaCountdown,
-@@ -304,17 +301,25 @@
+@@ -306,17 +303,25 @@
    assert.equal(h.formatQuotaCountdown(baseNow + 5 * 3600000, 1, baseNow), '—');
    assert.equal(h.formatQuotaCountdown(null, 0.5, baseNow), '—');
  
@@ -1181,7 +1183,7 @@
    const h = loadQuotaHelpers();
  
    assert.equal(h.classifyQuotaLevel(31), 'ok');
-@@ -328,17 +333,6 @@
+@@ -330,17 +335,6 @@
    assert.deepEqual(Array.from(h.computeQuotaSegments(0)), [0, 0, 0, 0, 0]);
    assert.deepEqual(Array.from(h.computeQuotaSegments(10)), [50, 0, 0, 0, 0]);
  
@@ -1199,9 +1201,9 @@
    assert.equal(h.formatQuotaModelShort('Claude Opus 5.5 (High)'), 'Opus 5.5');
    assert.equal(h.formatQuotaModelShort('Gemini 3.8 Flash (Low)'), '3.8 Flash');
    assert.equal(
-@@ -351,12 +345,11 @@
-     '4 Neon'
-   );
+@@ -358,12 +352,11 @@
+   assert.equal(h.formatQuotaModelShort('Orchestrator (Neon)'), 'Orch·Neon');
+   assert.equal(h.formatQuotaModelShort('Orchestrator'), 'Orchestrator');
    const baseNow = new Date(2026, 10, 26, 8, 0, 0).getTime(); // Thu Nov 26 2026 08:00 local
 -  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 283 * 60000, remainingFraction: 0.9 }, true, baseNow), '4:43 后重置');
 -  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, true, baseNow), '周一 08:00 重置');
@@ -1215,7 +1217,7 @@
  
    // hasExpiredQuotaBucket ignores 100% full buckets with stale resetMs, flags <100% buckets past resetMs
    assert.equal(
-@@ -387,32 +380,18 @@
+@@ -394,32 +387,18 @@
    );
  });
  
@@ -1258,7 +1260,7 @@
  });
  
  test('Assembled quota runtime mounts before settings-button, paints cache + refreshes live, switches pool on model change, and cleans up timers/tap', async () => {
-@@ -529,9 +508,12 @@
+@@ -536,9 +515,12 @@
    assert.equal(quotaEl.nextElementSibling, settingsBtn, '#ag-quota must sit right before settings-button');
    assert.ok(quotaEl.innerHTML.includes('Gemini'), 'Secondary pool mini row should show Gemini when Claude is active');
    assert.ok(quotaEl.innerHTML.includes('>5h<') && quotaEl.innerHTML.includes('>7d<'), 'Windows must be labelled 5h / 7d');
@@ -1271,7 +1273,7 @@
    const foot = metricsTt.querySelector('.ag-quota-tt');
    assert.ok(foot && foot.innerHTML.includes('Claude·GPT') && foot.innerHTML.includes('>7d<'), 'Telemetry panel footer shows active pool quota');
  
-@@ -541,48 +523,19 @@
+@@ -548,48 +530,19 @@
    modelTrigger.innerText = 'Gemini 3.8 Flash (Low)';
    if (observerCb) observerCb();
    assert.equal(fetchCalls.length, 2, 'Model change must NOT refetch quota API');
@@ -1327,7 +1329,7 @@
  
    // Cleanup removes DOM nodes, restores service tap, and clears all intervals
    assert.ok(intervals.size >= 2, 'Fetch and countdown timers should be active while mounted');
-@@ -982,10 +935,9 @@
+@@ -989,10 +942,9 @@
    assert.ok(foot && foot.innerHTML.includes('Active') && foot.innerHTML.includes('>5h<'), 'Panel footer still renders');
  });
  
@@ -1339,7 +1341,7 @@
  
    const body = new FakeElement('BODY');
    body._isRoot = true;
-@@ -1011,8 +963,9 @@
+@@ -1018,8 +970,9 @@
      __AG_BOOT_PAYLOAD__: {
        version: '1.4.1-test', platform: 'darwin', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
        quotaStyle: 'gauge',
@@ -1350,7 +1352,7 @@
      },
      location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
      navigator: { platform: 'MacIntel', onLine: true },
-@@ -1031,29 +984,11 @@
+@@ -1038,29 +991,11 @@
    await new Promise((r) => setImmediate(r));
  
    const quotaEl = fakeDoc.getElementById('ag-quota');
@@ -1385,7 +1387,7 @@
    for (const fn of sandbox.__ag_cleanup_fns) fn();
  });
  
-@@ -1163,43 +1098,23 @@
+@@ -1170,43 +1105,23 @@
    );
  });
  
@@ -1439,7 +1441,7 @@
    const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
    const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
  
-@@ -1300,20 +1215,20 @@
+@@ -1307,20 +1222,20 @@
      'Active pool header must display standalone Gemini 4 Argon label'
    );
    assert.ok(
@@ -1468,24 +1470,24 @@
    for (const fn of sandbox.__ag_cleanup_fns) fn();
 --- a/core/daemon/cdp-bridge.mjs
 +++ b/core/daemon/cdp-bridge.mjs
-@@ -1066,8 +1066,6 @@
+@@ -1129,8 +1129,6 @@
                      enabled: activeConfig.enabled,
                      telemetryLayout: activeConfig.telemetryLayout,
                      telemetryCacheMode: activeConfig.telemetryCacheMode,
 -                    quotaStyle: activeConfig.quotaStyle,
 -                    quotaOtherStyle: activeConfig.quotaOtherStyle,
+                     activityView: activeConfig.activityView,
                      fonts: Object.assign({ mode: 'global', global: '', ui: '', chat: '', code: '' }, activeConfig.fonts || {}),
                      promptSuggestionModel: activeConfig.promptSuggestionModel,
-                     sshHosts: Array.isArray(activeConfig.sshHosts) ? activeConfig.sshHosts : [],
-@@ -1140,8 +1138,6 @@
+@@ -1213,8 +1211,6 @@
                      enabled: activeConfig.enabled,
                      telemetryLayout: activeConfig.telemetryLayout,
                      telemetryCacheMode: activeConfig.telemetryCacheMode,
 -                    quotaStyle: activeConfig.quotaStyle,
 -                    quotaOtherStyle: activeConfig.quotaOtherStyle,
+                     activityView: activeConfig.activityView,
                      fonts: Object.assign({ mode: 'global', global: '', ui: '', chat: '', code: '' }, activeConfig.fonts || {}),
                      promptSuggestionModel: activeConfig.promptSuggestionModel,
-                     sshHosts: Array.isArray(activeConfig.sshHosts) ? activeConfig.sshHosts : [],
 --- a/core/runtime/90-tail.js
 +++ b/core/runtime/90-tail.js
 @@ -7,8 +7,6 @@
@@ -1985,3 +1987,14 @@
    "fonts": {
      "mode": "global",
      "global": "",
+--- a/core/runtime/65-activity-view.js
++++ b/core/runtime/65-activity-view.js
+@@ -490,7 +490,7 @@
+       }
+ 
+       function isZhUi() {
+-        return Boolean(MODULES.i18n);
++        return Boolean(MODULES.pluginUiChinese ?? MODULES.i18n);
+       }
+ 
+       function readJsonStorage(key, fallback) {
