@@ -1,3 +1,23 @@
+--- a/core/daemon/cdp-bridge.mjs
++++ b/core/daemon/cdp-bridge.mjs
+@@ -1168,8 +1168,6 @@
+                     enabled: activeConfig.enabled,
+                     telemetryLayout: activeConfig.telemetryLayout,
+                     telemetryCacheMode: activeConfig.telemetryCacheMode,
+-                    quotaStyle: activeConfig.quotaStyle,
+-                    quotaOtherStyle: activeConfig.quotaOtherStyle,
+                     activityView: activeConfig.activityView,
+                     fonts: Object.assign({ mode: 'global', global: '', ui: '', chat: '', code: '' }, activeConfig.fonts || {}),
+                     promptSuggestionModel: activeConfig.promptSuggestionModel,
+@@ -1252,8 +1250,6 @@
+                     enabled: activeConfig.enabled,
+                     telemetryLayout: activeConfig.telemetryLayout,
+                     telemetryCacheMode: activeConfig.telemetryCacheMode,
+-                    quotaStyle: activeConfig.quotaStyle,
+-                    quotaOtherStyle: activeConfig.quotaOtherStyle,
+                     activityView: activeConfig.activityView,
+                     fonts: Object.assign({ mode: 'global', global: '', ui: '', chat: '', code: '' }, activeConfig.fonts || {}),
+                     promptSuggestionModel: activeConfig.promptSuggestionModel,
 --- a/core/daemon/paths.mjs
 +++ b/core/daemon/paths.mjs
 @@ -153,6 +153,7 @@
@@ -8,7 +28,7 @@
    'metrics',
    'quota',
    'quotaSidebar',
-@@ -165,8 +166,6 @@
+@@ -166,8 +167,6 @@
    'customCss',
    'customJs'
  ]);
@@ -17,7 +37,7 @@
  const VALID_FONT_MODES = new Set(['global', 'split']);
  const VALID_SSH_HOST_RE = /^[a-zA-Z0-9_@][a-zA-Z0-9._:@-]{0,127}$/;
  const VALID_SUGGEST_MODEL_RE = /^[a-zA-Z0-9._:/-]{2,80}$/;
-@@ -222,12 +221,6 @@
+@@ -223,12 +222,6 @@
    }
    if (patch.telemetryCacheMode === 'session' || patch.telemetryCacheMode === 'step') {
      base.telemetryCacheMode = patch.telemetryCacheMode;
@@ -30,7 +50,7 @@
    }
    if (patch.fonts && typeof patch.fonts === 'object') {
      const prev = normalizeFontsConfig(base.fonts);
-@@ -294,8 +287,6 @@
+@@ -295,8 +288,6 @@
      preset: 'codex-pure-white',
      telemetryLayout: 'compact',
      telemetryCacheMode: 'session',
@@ -39,7 +59,7 @@
      activityView: normalizeActivityViewConfig({}),
      fonts: { mode: 'global', global: '', ui: '', chat: '', code: '' },
      contextLimit: 'auto',
-@@ -351,12 +342,11 @@
+@@ -353,12 +344,11 @@
      const userCfg = safeMode ? {} : readJsonSafe(path.join(effectiveUserDir, 'config.json'), {});
      const enabled = safeMode ? true : userCfg.enabled !== false;
      const channel = cliChannel || userCfg.channel || 'auto';
@@ -53,7 +73,7 @@
      const activityViewConfigured = Boolean(
        !safeMode && userCfg && userCfg.activityView && typeof userCfg.activityView === 'object'
      );
-@@ -462,8 +452,6 @@
+@@ -471,8 +461,6 @@
        preset,
        telemetryLayout,
        telemetryCacheMode,
@@ -62,7 +82,7 @@
        activityView,
        activityViewConfigured,
        fonts,
-@@ -536,10 +524,9 @@
+@@ -546,10 +534,9 @@
        .update(
          JSON.stringify({
            preset,
@@ -74,7 +94,7 @@
            fonts,
            promptSuggestionModel,
            sshHosts: activeConfig.sshHosts,
-@@ -559,12 +546,12 @@
+@@ -569,12 +556,12 @@
        coreHash: cachedCoreHash,
        daemonBootId,
        platform: process.platform,
@@ -89,7 +109,7 @@
        activityView,
        activityViewConfigured,
        fonts,
-@@ -580,8 +567,6 @@
+@@ -590,8 +577,6 @@
          preset,
          telemetryLayout,
          telemetryCacheMode,
@@ -110,14 +130,14 @@
        : [
 --- a/core/runtime/00-head.js
 +++ b/core/runtime/00-head.js
-@@ -40,6 +40,8 @@
+@@ -41,6 +41,8 @@
    );
  
    const DEFAULT_PRESET = boot.preset || 'codex-pure-white';
 +  // Local preference: translate plugin-owned panels without enabling app localization.
 +  MODULES.pluginUiChinese = typeof MODULES.pluginUiChinese === 'boolean' ? MODULES.pluginUiChinese : (boot.pluginUiLanguage === 'zh-CN' || MODULES.i18n);
    const DEFAULT_EXCLUDE_I18N =
-     'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [class*="onyx-key"], .prose, .markdown, [class*="chat-message"], [class*="group/file-title"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid="conversation-navigator-turn"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-turn-metrics-tooltip, .ag-turn-metrics, #ag-quota, .ag-quota, #ag-quota-popover, #ag-activity-toggle-btn, #ag-activity-view, #ag-activity-options-menu, #ag-activity-tooltip, .ag-prompt-ghost-overlay, .ag-prompt-ghost-text, .ag-prompt-ghost-kbd, #ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu, #ag-settings-font-menu';
+     'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [class*="onyx-key"], .prose, .markdown, [class*="chat-message"], [class*="group/file-title"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid="conversation-navigator-turn"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-turn-metrics-tooltip, .ag-turn-metrics, #ag-quota, .ag-quota, #ag-quota-popover, #ag-activity-toggle-btn, #ag-activity-view, #ag-activity-options-menu, #ag-activity-tooltip, .ag-prompt-ghost-overlay, .ag-prompt-ghost-text, .ag-prompt-ghost-kbd, #ag-analytics-nav-btn, #ag-analytics-pane, #ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu, #ag-settings-font-menu';
  
 --- a/core/runtime/55-quota-ui.js
 +++ b/core/runtime/55-quota-ui.js
@@ -141,7 +161,7 @@
    function parseQuotaResetMs(resetTime) {
      if (!resetTime || typeof resetTime !== 'object') return null;
      const rawSec = resetTime.seconds;
-@@ -284,19 +277,6 @@
+@@ -289,19 +282,6 @@
      return out;
    }
  
@@ -161,7 +181,7 @@
    function formatQuotaCountdown(resetMs, remainingFraction, nowMs = Date.now()) {
      const frac = Number(remainingFraction);
      if (Number.isFinite(frac) && frac >= 0.9999) return '—';
-@@ -319,37 +299,27 @@
+@@ -324,37 +304,27 @@
      if (!Number.isFinite(resetMs) || resetMs <= 0) return '—';
      const diffMs = resetMs - nowMs;
      if (diffMs <= 0) return '—';
@@ -210,7 +230,7 @@
    }
  
    function formatQuotaModelShort(modelLabel) {
-@@ -374,7 +344,7 @@
+@@ -379,7 +349,7 @@
      return s.length > 18 ? s.slice(0, 17) + '…' : s;
    }
  
@@ -219,7 +239,7 @@
      if (!bucket) return '';
      const frac = Number(bucket.remainingFraction);
      if (Number.isFinite(frac) && frac >= 0.9999) {
-@@ -383,19 +353,16 @@
+@@ -388,19 +358,16 @@
      if (!Number.isFinite(bucket.resetMs) || bucket.resetMs <= 0) return '—';
      const diffMs = bucket.resetMs - nowMs;
      if (diffMs <= 0) return '—';
@@ -246,7 +266,7 @@
    }
  
    function hasExpiredQuotaBucket(groups, nowMs = Date.now()) {
-@@ -470,10 +437,6 @@
+@@ -477,10 +444,6 @@
        const FORCE_POLL_INTERVAL_MS = 180000;
        const WAKE_CACHE_COOLDOWN_MS = 10000;
        const CLICK_FORCE_COOLDOWN_MS = 5000;
@@ -257,7 +277,7 @@
  
        let disposed = false;
        let cachedService = null;
-@@ -504,7 +467,7 @@
+@@ -517,7 +480,7 @@
        }
  
        function isZhUi() {
@@ -266,7 +286,7 @@
        }
  
        function untapCloudCodeService() {
-@@ -617,7 +580,7 @@
+@@ -633,7 +596,7 @@
            el = document.createElement('div');
            el.id = 'ag-quota';
            el.className = 'ag-quota';
@@ -275,7 +295,7 @@
          }
          if (!el.__agQuotaClickBound && typeof el.addEventListener === 'function') {
            el.__agQuotaClickBound = true;
-@@ -661,73 +624,10 @@
+@@ -677,73 +640,10 @@
          );
        }
  
@@ -350,7 +370,7 @@
          return out;
        }
  
-@@ -760,71 +660,8 @@
+@@ -790,79 +690,8 @@
          );
        }
  
@@ -360,13 +380,16 @@
 -        if (style === 'rings' || style === 'gauge') {
 -          const tiles = entries
 -            .map((e) => {
--              const lvl = classifyQuotaLevel(e.b.pct);
+-              const lvl = bucketLevel(e.b);
+-              const disAttr = bucketDisabledAttr(e.b, isZh);
 -              const t = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
 -              if (style === 'rings') {
 -                return (
 -                  '<div class="ag-quota-tile" data-level="' +
 -                  lvl +
--                  '">' +
+-                  '"' +
+-                  disAttr +
+-                  '>' +
 -                  buildRingSvgHtml(e.b.pct, lvl, 24) +
 -                  '<div class="ag-quota-tile-tv"><span class="ag-quota-tile-top">' +
 -                  wl(e.label) +
@@ -380,7 +403,9 @@
 -              return (
 -                '<div class="ag-quota-tile ag-quota-gtile" data-level="' +
 -                lvl +
--                '"><div class="ag-quota-gauge-dial">' +
+-                '"' +
+-                disAttr +
+-                '><div class="ag-quota-gauge-dial">' +
 -                buildGaugeSvgHtml(e.b.pct, lvl) +
 -                '<b class="ag-quota-gauge-pct">' +
 -                e.b.pct +
@@ -397,12 +422,15 @@
 -        if (style === 'compact') {
 -          return entries
 -            .map((e) => {
--              const lvl = classifyQuotaLevel(e.b.pct);
+-              const lvl = bucketLevel(e.b);
+-              const disAttr = bucketDisabledAttr(e.b, isZh);
 -              const shortT = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
 -              return (
 -                '<div class="ag-quota-crow" data-level="' +
 -                lvl +
--                '">' +
+-                '"' +
+-                disAttr +
+-                '>' +
 -                wl(e.label) +
 -                buildCompactTicksHtml(e.b.pct, lvl) +
 -                '<b>' +
@@ -422,8 +450,8 @@
 -            : buildFiveSegBarHtml;
          return entries
            .map((e) => {
-             const lvl = classifyQuotaLevel(e.b.pct);
-@@ -837,9 +674,9 @@
+             const lvl = bucketLevel(e.b);
+@@ -878,9 +707,9 @@
                e.b.pct +
                '<small>%</small></b>' +
                '<span class="ag-quota-time">' +
@@ -435,7 +463,7 @@
                '</div>'
              );
            })
-@@ -847,158 +684,33 @@
+@@ -888,173 +717,35 @@
        }
  
        /* ---------------- other pools ---------------- */
@@ -447,12 +475,15 @@
 -        if (style === 'rings') {
 -          const items = entries
 -            .map((e) => {
--              const lvl = classifyQuotaLevel(e.b.pct);
+-              const lvl = bucketLevel(e.b);
+-              const disAttr = bucketDisabledAttr(e.b, isZh);
 -              const t = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
 -              return (
 -                '<div class="ag-quota-o-rcol" data-level="' +
 -                lvl +
--                '"><span class="ag-quota-o-ring">' +
+-                '"' +
+-                disAttr +
+-                '><span class="ag-quota-o-ring">' +
 -                buildRingSvgHtml(e.b.pct, lvl, 18) +
 -                '</span><div class="ag-quota-o-rtv"><span class="ag-quota-oi">' +
 -                wl(e.label) +
@@ -476,12 +507,15 @@
 -        if (style === 'text') {
 -          const items = entries
 -            .map((e) => {
--              const lvl = classifyQuotaLevel(e.b.pct);
+-              const lvl = bucketLevel(e.b);
+-              const disAttr = bucketDisabledAttr(e.b, isZh);
 -              const tInline = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
 -              return (
 -                '<div class="ag-quota-o-tcol" data-level="' +
 -                lvl +
--                '">' +
+-                '"' +
+-                disAttr +
+-                '>' +
 -                wl(e.label) +
 -                '<b>' +
 -                e.b.pct +
@@ -503,13 +537,16 @@
 -        if (style === 'segments') {
 -          const items = entries
 -            .map((e) => {
--              const lvl = classifyQuotaLevel(e.b.pct);
+-              const lvl = bucketLevel(e.b);
+-              const disAttr = bucketDisabledAttr(e.b, isZh);
 -              const g = buildMiniSegHtml(e.b.pct, lvl);
 -              const t = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
 -              return (
 -                '<div class="ag-quota-o-col" data-level="' +
 -                lvl +
--                '"><span class="ag-quota-oi">' +
+-                '"' +
+-                disAttr +
+-                '><span class="ag-quota-oi">' +
 -                wl(e.label) +
 -                g +
 -                '<b>' +
@@ -532,12 +569,15 @@
 -        if (style === 'rows') {
 -          const rows = entries
 -            .map((e) => {
--              const lvl = classifyQuotaLevel(e.b.pct);
+-              const lvl = bucketLevel(e.b);
+-              const disAttr = bucketDisabledAttr(e.b, isZh);
 -              const t = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
 -              return (
 -                '<div class="ag-quota-orow" data-level="' +
 -                lvl +
--                '">' +
+-                '"' +
+-                disAttr +
+-                '>' +
 -                wl(e.label) +
 -                buildContinuousBarHtml(e.b.pct, lvl, 'ag-quota-mb') +
 -                '<b>' +
@@ -553,12 +593,15 @@
 -        // default: labelled lines
 -        const items = entries
 -          .map((e) => {
--            const lvl = classifyQuotaLevel(e.b.pct);
+-            const lvl = bucketLevel(e.b);
+-            const disAttr = bucketDisabledAttr(e.b, isZh);
 -            const t = formatQuotaCountdownLabel(e.b, isZh, nowMs, true);
 -            return (
 -              '<div class="ag-quota-o-col" data-level="' +
 -              lvl +
--              '"><span class="ag-quota-oi">' +
+-              '"' +
+-              disAttr +
+-              '><span class="ag-quota-oi">' +
 -              wl(e.label) +
 -              buildContinuousBarHtml(e.b.pct, lvl, 'ag-quota-mb') +
 -              '<b>' +
@@ -569,7 +612,9 @@
 -            );
 -          })
 -          .join('');
-+        const minPct = entries.reduce((m, e) => Math.min(m, e.b.pct), 100);
++        const activeEntries = entries.filter((e) => !e.b.disabled);
++        const levelEntries = activeEntries.length > 0 ? activeEntries : entries;
++        const minPct = levelEntries.reduce((m, e) => Math.min(m, e.b.pct), 100);
          return (
 -          '<div class="ag-quota-o" data-ostyle="lines"><div class="ag-quota-o-hd">' +
 -          name +
@@ -613,7 +658,7 @@
          return html;
        }
  
-@@ -1100,29 +812,11 @@
+@@ -1173,8 +864,8 @@
  
          const el = ensureQuotaMount();
          if (!el) return;
@@ -621,7 +666,13 @@
 -        el.setAttribute('data-ostyle', otherStyle);
 +        el.setAttribute('data-style', 'segments');
 +        el.setAttribute('data-ostyle', 'lines');
-         el.setAttribute('title', isZh ? '点击立即刷新额度' : 'Click to refresh quota');
+         el.setAttribute(
+           'title',
+           MODULES.usageAnalytics
+@@ -1185,26 +876,8 @@
+             ? '点击立即刷新额度'
+             : 'Click to refresh quota'
+         );
 -        el.innerHTML = buildMainQuotaHtml(lastGroups, activeIdx, currentStyle, otherStyle, modelLabel, isZh, nowMs);
 -      }
 -
@@ -647,23 +698,55 @@
  
        function applyQuotaResponse(res, nowMs = Date.now()) {
          if (disposed) return false;
-@@ -1311,12 +1005,10 @@
+@@ -1400,7 +1073,7 @@
            window.removeEventListener('focus', onWake);
            document.removeEventListener('click', onDocClick, true);
            window.removeEventListener('popstate', onDocClick);
--          for (const k of ['__ag_set_quota_style', '__ag_set_quota_other_style', '__ag_quota_decorate_tt']) {
--            try {
--              delete window[k];
--            } catch {
--              window[k] = null;
--            }
-+          try {
-+            delete window.__ag_quota_decorate_tt;
-+          } catch {
-+            window.__ag_quota_decorate_tt = null;
-           }
-           cleanupQuotaDom();
-         });
+-          for (const k of ['__ag_get_quota_snapshot', '__ag_set_quota_style', '__ag_set_quota_other_style', '__ag_quota_decorate_tt']) {
++          for (const k of ['__ag_get_quota_snapshot', '__ag_quota_decorate_tt']) {
+             try {
+               delete window[k];
+             } catch {
+--- a/core/runtime/65-activity-view.js
++++ b/core/runtime/65-activity-view.js
+@@ -490,7 +490,7 @@
+       }
+ 
+       function isZhUi() {
+-        return Boolean(MODULES.i18n);
++        return Boolean(MODULES.pluginUiChinese ?? MODULES.i18n);
+       }
+ 
+       function readJsonStorage(key, fallback) {
+--- a/core/runtime/68-usage-analytics.js
++++ b/core/runtime/68-usage-analytics.js
+@@ -1258,13 +1258,13 @@
+       nav.id = 'ag-analytics-nav-btn';
+       nav.setAttribute('data-testid', 'settings-nav-item-UsageAnalytics');
+       nav.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 13h12M4 10V7m4 3V3m4 7V5"/></svg><span>' +
+-        (MODULES.i18n ? '用量与分析' : 'Usage &amp; Analytics') + '</span>';
++        ((MODULES.pluginUiChinese ?? MODULES.i18n) ? '用量与分析' : 'Usage &amp; Analytics') + '</span>';
+       group.insertBefore(nav, wrap?.nextSibling || null);
+       root = document.createElement('div');
+       root.id = 'ag-analytics-pane';
+       right.setAttribute('data-ag-analytics-right-pane', '1');
+       right.appendChild(root);
+-      pane = createUsageAnalyticsPane({ root, request, closeSettings, isZhUi: () => Boolean(MODULES.i18n), openChat });
++      pane = createUsageAnalyticsPane({ root, request, closeSettings, isZhUi: () => Boolean(MODULES.pluginUiChinese ?? MODULES.i18n), openChat });
+       sidebar.addEventListener('click', deactivate, true);
+       nav.addEventListener('click', activate);
+       if (openRequested) nav.click();
+--- a/core/runtime/70-prompt-suggestions.js
++++ b/core/runtime/70-prompt-suggestions.js
+@@ -914,7 +914,7 @@
+             const kbd = document.createElement('kbd');
+             kbd.className = 'ag-prompt-ghost-kbd';
+             kbd.textContent = 'Tab';
+-            kbd.title = MODULES.i18n ? '按 Tab 或 → 填入预测输入' : 'Press Tab or → to accept suggestion';
++            kbd.title = (MODULES.pluginUiChinese ?? MODULES.i18n) ? '按 Tab 或 → 填入预测输入' : 'Press Tab or → to accept suggestion';
+             kbd.addEventListener('mousedown', (ev) => {
+               ev.preventDefault();
+               ev.stopPropagation();
 --- a/core/runtime/75-settings-ui.js
 +++ b/core/runtime/75-settings-ui.js
 @@ -369,8 +369,6 @@
@@ -684,19 +767,19 @@
        }
  
        function getStrings() {
-@@ -414,8 +412,8 @@
-             secCore: '核心模块',
+@@ -422,8 +420,8 @@
+             secWorkflowHint: '默认关闭，按需开启',
              modTheme: 'Codex 昼夜主题',
              modThemeDesc: '浅色纯白与中性炭灰深色配色，随 IDE 外观自动切换',
 -            modI18n: '中文界面汉化',
 -            modI18nDesc: '内置 2,000+ 界面与原生右键菜单词条，原地更新不影响交互，关闭即恢复英文',
 +            modI18n: '插件汉化',
 +            modI18nDesc: '只切换本插件设置、额度和状态面板的中文，不影响 Antigravity 本体汉化',
-             modMetrics: '实时会话状态与用量统计',
-             modMetricsDesc: '底部四态状态指示、一/二级明细面板与每轮对话尾部统计',
-             modQuota: '模型额度（状态栏面板）',
-@@ -424,22 +422,6 @@
-             quotaSidebarDesc: '在「系统设置」上方常驻显示当前与其他模型池额度；侧栏折叠时自动隐藏',
+             modFonts: '自定义字体',
+             modFontsDesc: '独立于主题，按全局或分区指定 UI、对话正文与代码等宽字体',
+             fontsDefaultSummary: '默认字体',
+@@ -441,22 +439,6 @@
+             openAnalyticsBtn: '打开 ↗',
              modActivityView: '侧栏活动视图（Activity View）',
              modActivityViewDesc: '在顶部栏增加活动视图按钮与 ⌥⌘U / Ctrl+Alt+U 快捷键，支持优先/日期分组、两行最新回复预览与筛选',
 -            quotaStyleLbl: '当前模型池',
@@ -715,22 +798,22 @@
 -            qStyleGauge: '仪表',
 -            qStyleDots: '点阵',
 -            qStyleCompact: '紧凑',
-             secOptional: '可选增强',
-             secOptionalHint: '默认关闭，按需开启',
              modSuggest: '输入框下一句预测',
-@@ -525,8 +507,8 @@
-           secCore: 'Core Modules',
+             modSuggestDescPre: '回复结束后预测下一句指令，按 ',
+             modSuggestDescMid: ' 或 ',
+@@ -546,8 +528,8 @@
+           secWorkflowHint: 'Off by default · Opt-in',
            modTheme: 'Codex Light & Dark Theme',
            modThemeDesc: 'Pure white light and charcoal dark palettes that follow IDE appearance automatically',
 -          modI18n: 'Chinese UI Localization',
 -          modI18nDesc: '2,000+ built-in UI & native context menu entries applied in place; disable to restore English immediately',
 +          modI18n: 'Plugin Localization',
 +          modI18nDesc: 'Translate only this plugin; Antigravity app localization is managed independently',
-           modMetrics: 'Live Session Status & Telemetry',
-           modMetricsDesc: 'Bottom 4-state status indicator, expandable L1/L2 panels, and per-turn footer stats',
-           modQuota: 'Model Quota (Panel)',
-@@ -535,22 +517,6 @@
-           quotaSidebarDesc: 'Pins a quota block above Settings showing active and other pools; hidden when the sidebar collapses',
+           modFonts: 'Custom Typography',
+           modFontsDesc: 'Independent of theme; override UI, chat messages, and monospace code fonts globally or per area',
+           fontsDefaultSummary: 'Default',
+@@ -565,22 +547,6 @@
+           openAnalyticsBtn: 'Open ↗',
            modActivityView: 'Sidebar Activity View',
            modActivityViewDesc: 'Adds the Activity view toggle button and ⌥⌘U / Ctrl+Alt+U shortcut with Priority & daily grouping, 2-line previews, and filters',
 -          quotaStyleLbl: 'Active Pool',
@@ -749,10 +832,10 @@
 -          qStyleGauge: 'Gauge',
 -          qStyleDots: 'Dots',
 -          qStyleCompact: 'Compact',
-           secOptional: 'Optional Enhancements',
-           secOptionalHint: 'Off by default, opt-in',
            modSuggest: 'Prompt Suggestions',
-@@ -696,8 +662,6 @@
+           modSuggestDescPre: 'Predicts the next prompt after each turn; press ',
+           modSuggestDescMid: ' or ',
+@@ -722,8 +688,6 @@
            uiState.config = {
              telemetryLayout: res.config.telemetryLayout || uiState.config.telemetryLayout,
              telemetryCacheMode: res.config.telemetryCacheMode || uiState.config.telemetryCacheMode,
@@ -761,7 +844,7 @@
              fonts: res.config.fonts ? normalizeLocalFonts(res.config.fonts) : uiState.config.fonts,
              promptSuggestionModel: res.config.promptSuggestionModel || uiState.config.promptSuggestionModel,
              sshHosts: Array.isArray(res.config.sshHosts) ? res.config.sshHosts.slice() : uiState.config.sshHosts,
-@@ -891,18 +855,6 @@
+@@ -917,18 +881,6 @@
          }
          if (patch.telemetryLayout) uiState.config.telemetryLayout = patch.telemetryLayout;
          if (patch.telemetryCacheMode) uiState.config.telemetryCacheMode = patch.telemetryCacheMode;
@@ -780,16 +863,17 @@
          if (patch.fonts && typeof patch.fonts === 'object') {
            uiState.config.fonts = normalizeLocalFonts(Object.assign({}, uiState.config.fonts, patch.fonts));
            if (typeof window.__ag_apply_user_fonts === 'function') {
-@@ -1717,183 +1669,10 @@
-         const cfg = uiState.config;
-         const mods = cfg.modules || {};
+@@ -1745,184 +1697,11 @@
+         const metricsOn = mods.metrics !== false;
          const quotaOn = mods.quota !== false;
+         const analyticsOn = Boolean(mods.usageAnalytics);
 -        const curQuotaStyle = ['segments', 'bar', 'rings', 'gauge', 'dots', 'compact'].includes(cfg.quotaStyle)
 -          ? cfg.quotaStyle
 -          : 'segments';
 +        const quotaSidebarOn = mods.quotaSidebar !== false;
          const psOn = Boolean(mods.promptSuggestions);
          const sshOn = Boolean(mods.sshRemote);
+         const fontsOpen = Boolean(window.__ag_settings_fonts_open);
  
 -        const quotaStyleCardsHtml = [
 -          {
@@ -965,20 +1049,20 @@
          const selInfo = findSelectedModelInfo(cfg.promptSuggestionModel);
          const savedActive = Boolean(window.__ag_settings_saved_until && Date.now() < window.__ag_settings_saved_until);
  
-@@ -2013,10 +1792,10 @@
-           '</label><div class="ag-s-row-desc">' +
-           escHtml(s.modI18nDesc) +
-           '</div></div>' +
--          '<input id="ag-s-sw-i18n" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-mod="i18n" aria-label="' +
-+          '<input id="ag-s-sw-i18n" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-mod="pluginUiChinese" aria-label="' +
-           escHtml(s.modI18n) +
-           '" ' +
--          (mods.i18n !== false ? 'checked' : '') +
-+          (mods.pluginUiChinese !== false ? 'checked' : '') +
-           ' />' +
-           '</div></div>' +
-           '<div class="ag-s-row"><div class="ag-s-row-main">' +
-@@ -2055,36 +1834,6 @@
+@@ -2079,10 +1858,10 @@
+               '</label><div class="ag-s-row-desc">' +
+               escHtml(s.modI18nDesc) +
+               '</div></div>' +
+-              '<input id="ag-s-sw-i18n" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-mod="i18n" aria-label="' +
++              '<input id="ag-s-sw-i18n" type="checkbox" switch role="switch" class="ag-s-switch" data-bind-mod="pluginUiChinese" aria-label="' +
+               escHtml(s.modI18n) +
+               '" ' +
+-              (mods.i18n !== false ? 'checked' : '') +
++              (mods.pluginUiChinese !== false ? 'checked' : '') +
+               ' />' +
+               '</div></div>' +
+               '<div class="ag-s-row"><div class="ag-s-row-main">' +
+@@ -2172,36 +1951,6 @@
            (quotaSidebarOn ? 'checked' : '') +
            ' />' +
            '</div>' +
@@ -1013,25 +1097,26 @@
 -          '</div>' +
 -          '</div>' +
            '</div>' +
-           '</div>' +
-           '</div>' +
-@@ -2113,6 +1862,7 @@
+           '<div class="ag-s-row"><div class="ag-s-row-main">' +
+           '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-usage-analytics">' +
+@@ -2358,6 +2107,8 @@
+           (Boolean(mods.activityView) ? 'checked' : '') +
            ' />' +
            '</div></div>' +
-           // Prompt Suggestions
++          // Prompt Suggestions
 +          (boot.promptSuggestionsAvailable === false ? '' :
            '<div class="ag-s-row">' +
            '<div class="ag-s-row-main">' +
            '<div class="ag-s-row-info">' +
-@@ -2179,6 +1929,7 @@
+@@ -2423,6 +2174,7 @@
            '</div>' +
            '</div>' +
-           // SSH Remote
+           '</div>' +
 +          '') +
-           '<div class="ag-s-row">' +
-           '<div class="ag-s-row-main">' +
-           '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-ssh">' +
-@@ -2591,24 +2342,6 @@
+           '</div>' +
+           '</div>' +
+           // Group 5: Plugin Version & Updates
+@@ -2691,24 +2443,6 @@
              return;
            }
  
@@ -1056,438 +1141,6 @@
            const fMode = ev.target && ev.target.closest ? ev.target.closest('[data-font-mode]') : null;
            if (fMode) {
              const mode = fMode.getAttribute('data-font-mode');
---- a/core/runtime/70-prompt-suggestions.js
-+++ b/core/runtime/70-prompt-suggestions.js
-@@ -914,7 +914,7 @@
-             const kbd = document.createElement('kbd');
-             kbd.className = 'ag-prompt-ghost-kbd';
-             kbd.textContent = 'Tab';
--            kbd.title = MODULES.i18n ? '按 Tab 或 → 填入预测输入' : 'Press Tab or → to accept suggestion';
-+            kbd.title = (MODULES.pluginUiChinese ?? MODULES.i18n) ? '按 Tab 或 → 填入预测输入' : 'Press Tab or → to accept suggestion';
-             kbd.addEventListener('mousedown', (ev) => {
-               ev.preventDefault();
-               ev.stopPropagation();
---- a/install.mjs
-+++ b/install.mjs
-@@ -245,12 +245,6 @@
-   }
-   if (!currentCfg.telemetryLayout) currentCfg.telemetryLayout = 'compact';
-   if (!currentCfg.telemetryCacheMode) currentCfg.telemetryCacheMode = 'session';
--  if (!['segments', 'bar', 'rings', 'gauge', 'dots', 'compact'].includes(currentCfg.quotaStyle)) {
--    currentCfg.quotaStyle = 'segments';
--  }
--  if (!['lines', 'text', 'segments', 'rings', 'rows', 'hidden'].includes(currentCfg.quotaOtherStyle)) {
--    currentCfg.quotaOtherStyle = 'lines';
--  }
-   if (!currentCfg.fonts || typeof currentCfg.fonts !== 'object') {
-     currentCfg.fonts = { mode: 'global', global: '', ui: '', chat: '', code: '' };
-   } else {
-@@ -268,6 +262,7 @@
-   const allowedModules = new Set([
-     'theme',
-     'i18n',
-+    'pluginUiChinese',
-     'metrics',
-     'quota',
-     'quotaSidebar',
---- a/tests/prompt-suggestions.test.mjs
-+++ b/tests/prompt-suggestions.test.mjs
-@@ -1980,3 +1980,13 @@
-   assert.equal(kbdEn.title, 'Press Tab or → to accept suggestion');
-   for (const fn of hEn.window.__ag_cleanup_fns) fn();
- });
-+
-+test('plugin Chinese hint works while app localization stays disabled', () => {
-+  const h = createPromptSuggestionsHarness({ modules: { i18n: false, pluginUiChinese: true } });
-+  const pane = h.makePane({ cascadeId: 'plugin-zh-only', userText: 'hello', assistantText: 'Done.' });
-+  h.body.appendChild(pane.view);
-+  h.flushTimers({ maxDelay: 1000 });
-+  h.window.__ag_on_prompt_suggestion(h.requests[0].reqId, { ok: true, completed: true, suggestion: 'Run tests' });
-+  assert.equal(pane.host.querySelector('.ag-prompt-ghost-kbd').title, '按 Tab 或 → 填入预测输入');
-+  for (const fn of h.window.__ag_cleanup_fns) fn();
-+});
---- a/tests/settings-ui.test.mjs
-+++ b/tests/settings-ui.test.mjs
-@@ -1112,6 +1112,16 @@
-   };
- }
- 
-+test('Settings retain the quota switches and omit the quota style picker', () => {
-+  const h = createSettingsUiHarness({});
-+  h.mount('1.4.4-test');
-+  const html = h.getPaneHtml();
-+  assert.match(html, /id="ag-s-sw-quota"/);
-+  assert.match(html, /id="ag-s-sw-quota-sidebar"/);
-+  assert.doesNotMatch(html, /ag-s-qstyle|data-quota-(?:other-)?style/);
-+  h.cleanup();
-+});
-+
- test('75-settings-ui recovers from hot-reload during phase=checking without deadlocking buttons (Issue #17)', () => {
-   // Case A: Pre-existing transient cache with status=idle -> resets cleanly to idle and enables check button
-   const hIdle = createSettingsUiHarness({
-@@ -1913,3 +1923,14 @@
-     await new Promise((resolve) => server.close(resolve));
-   }
- });
-+
-+test('downstream plugin localization switch never enables app translation', () => {
-+  const base = { modules: { i18n: false, pluginUiChinese: false, metrics: true } };
-+  const enabled = sanitizeConfigPatch(base, { modules: { pluginUiChinese: true } });
-+  assert.equal(enabled.modules.pluginUiChinese, true);
-+  assert.equal(enabled.modules.i18n, false);
-+  const disabled = sanitizeConfigPatch(enabled, { modules: { pluginUiChinese: false } });
-+  assert.equal(disabled.modules.pluginUiChinese, false);
-+  assert.equal(disabled.modules.i18n, false);
-+  assert.equal(disabled.modules.metrics, true);
-+});
---- a/tests/quota-ui.test.mjs
-+++ b/tests/quota-ui.test.mjs
-@@ -74,9 +74,6 @@
-       matchActiveQuotaGroupIndex,
-       classifyQuotaLevel,
-       computeQuotaSegments,
--      computeQuotaDotLevels,
--      normalizeQuotaStyle,
--      normalizeQuotaOtherStyle,
-       formatQuotaCountdownLabel,
-       formatQuotaModelShort,
-       formatQuotaCountdown,
-@@ -306,17 +303,25 @@
-   assert.equal(h.formatQuotaCountdown(baseNow + 5 * 3600000, 1, baseNow), '—');
-   assert.equal(h.formatQuotaCountdown(null, 0.5, baseNow), '—');
- 
--  assert.equal(h.formatQuotaResetDetail(baseNow + (4 * 60 + 43) * 60000, 0.9, true, baseNow), '4 小时 43 分后');
-+  assert.equal(h.formatQuotaResetDetail(baseNow + (4 * 60 + 43) * 60000, 0.9, true, baseNow), '11月26日周四12:43');
-   assert.equal(h.formatQuotaResetDetail(baseNow + (4 * 60 + 43) * 60000, 0.9, false, baseNow), 'in 4h 43m');
-   assert.equal(h.formatQuotaResetDetail(baseNow + 5 * 3600000, 1, true, baseNow), '—');
- 
-   // Next Monday 08:00 (4 days after Thursday 08:00)
-   const monReset = baseNow + 4 * 24 * 3600000;
--  assert.equal(h.formatQuotaResetDetail(monReset, 0.51, true, baseNow), '周一 08:00');
-+  assert.equal(h.formatQuotaResetDetail(monReset, 0.51, true, baseNow), '11月30日周一08:00');
-   assert.equal(h.formatQuotaResetDetail(monReset, 0.51, false, baseNow), 'Mon 08:00');
--});
--
--test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and normalizeQuotaStyle work accurately', () => {
-+  const decemberReset = new Date(2026, 11, 3, 20, 17).getTime();
-+  assert.equal(h.formatQuotaCountdownLabel({ resetMs: decemberReset, remainingFraction: 0.85 }, true, baseNow), '12月3日周四20:17重置');
-+  const midnightNow = new Date(2026, 10, 30, 23, 30).getTime();
-+  const crossMonth = { resetMs: midnightNow + 3600000, remainingFraction: 0.72 };
-+  assert.equal(h.formatQuotaCountdownLabel(crossMonth, true, midnightNow), '12月1日周二00:30重置');
-+  assert.equal(h.formatQuotaCountdownLabel({ ...crossMonth, remainingFraction: 1 }, true, midnightNow), '满额');
-+  assert.equal(h.formatQuotaCountdownLabel({ resetMs: null, remainingFraction: 0.72 }, true, baseNow), '—');
-+  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow - 1, remainingFraction: 0.72 }, true, baseNow), '—');
-+});
-+
-+test('classifyQuotaLevel and computeQuotaSegments work accurately', () => {
-   const h = loadQuotaHelpers();
- 
-   assert.equal(h.classifyQuotaLevel(31), 'ok');
-@@ -330,17 +335,6 @@
-   assert.deepEqual(Array.from(h.computeQuotaSegments(0)), [0, 0, 0, 0, 0]);
-   assert.deepEqual(Array.from(h.computeQuotaSegments(10)), [50, 0, 0, 0, 0]);
- 
--  assert.deepEqual(Array.from(h.computeQuotaDotLevels(55, 10)), [
--    'full', 'full', 'full', 'full', 'full', 'part', 'empty', 'empty', 'empty', 'empty'
--  ]);
--  assert.equal(h.normalizeQuotaStyle('rings'), 'rings');
--  assert.equal(h.normalizeQuotaStyle('gauge'), 'gauge');
--  assert.equal(h.normalizeQuotaStyle('dots'), 'dots');
--  assert.equal(h.normalizeQuotaStyle('compact'), 'compact');
--  assert.equal(h.normalizeQuotaStyle('invalid'), 'segments');
--  assert.equal(h.normalizeQuotaOtherStyle('hidden'), 'hidden');
--  assert.equal(h.normalizeQuotaOtherStyle('rows'), 'rows');
--  assert.equal(h.normalizeQuotaOtherStyle('bogus'), 'lines');
-   assert.equal(h.formatQuotaModelShort('Claude Opus 5.5 (High)'), 'Opus 5.5');
-   assert.equal(h.formatQuotaModelShort('Gemini 3.8 Flash (Low)'), '3.8 Flash');
-   assert.equal(
-@@ -358,12 +352,11 @@
-   assert.equal(h.formatQuotaModelShort('Orchestrator (Neon)'), 'Orch·Neon');
-   assert.equal(h.formatQuotaModelShort('Orchestrator'), 'Orchestrator');
-   const baseNow = new Date(2026, 10, 26, 8, 0, 0).getTime(); // Thu Nov 26 2026 08:00 local
--  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 283 * 60000, remainingFraction: 0.9 }, true, baseNow), '4:43 后重置');
--  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, true, baseNow), '周一 08:00 重置');
--  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, true, baseNow, true), '周一 08:00');
-+  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 283 * 60000, remainingFraction: 0.9 }, true, baseNow), '11月26日周四12:43重置');
-+  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, true, baseNow), '11月30日周一08:00重置');
-   assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 3600000, remainingFraction: 1 }, true, baseNow), '满额');
-   assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 283 * 60000, remainingFraction: 0.9 }, false, baseNow), 'resets 4:43');
--  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, false, baseNow, true), 'Mon 08:00');
-+  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, false, baseNow), 'resets Mon 08:00');
- 
-   // hasExpiredQuotaBucket ignores 100% full buckets with stale resetMs, flags <100% buckets past resetMs
-   assert.equal(
-@@ -394,32 +387,18 @@
-   );
- });
- 
--test('sanitizeConfigPatch toggles modules.quota, validates quotaStyle, and ignores unknown fields', () => {
--  const baseCfg = {
--    quotaStyle: 'segments',
--    modules: { theme: true, i18n: true, metrics: true, quota: true }
--  };
--
--  const p1 = sanitizeConfigPatch(baseCfg, {
-+test('sanitizeConfigPatch toggles quota modules and ignores removed styles and unknown settings', () => {
-+  const base = { modules: { quota: true, quotaSidebar: true } };
-+  const next = sanitizeConfigPatch(base, {
-     quotaStyle: 'rings',
--    modules: { quota: false }
-+    quotaOtherStyle: 'hidden',
-+    modules: { quota: false, quotaSidebar: false, unknownMod: true }
-   });
--  assert.equal(p1.quotaStyle, 'rings');
--  assert.equal(p1.modules.quota, false);
--
--  const p2 = sanitizeConfigPatch(p1, {
--    quotaStyle: 'rainbow',
--    modules: { quota: true, unknownMod: true }
--  });
--  assert.equal(p2.quotaStyle, 'rings', 'invalid quotaStyle must be ignored');
--  assert.equal(p2.modules.quota, true);
--  assert.equal(p2.modules.unknownMod, undefined);
--
--  const p3 = sanitizeConfigPatch(p2, { quotaOtherStyle: 'hidden', modules: { quotaSidebar: false } });
--  assert.equal(p3.quotaOtherStyle, 'hidden');
--  assert.equal(p3.modules.quotaSidebar, false);
--  const p4 = sanitizeConfigPatch(p3, { quotaOtherStyle: 'neon' });
--  assert.equal(p4.quotaOtherStyle, 'hidden', 'invalid quotaOtherStyle must be ignored');
-+  assert.equal(next.quotaStyle, undefined);
-+  assert.equal(next.quotaOtherStyle, undefined);
-+  assert.equal(next.modules.quota, false);
-+  assert.equal(next.modules.quotaSidebar, false);
-+  assert.equal(next.modules.unknownMod, undefined);
- });
- 
- test('Assembled quota runtime mounts before settings-button, paints cache + refreshes live, switches pool on model change, and cleans up timers/tap', async () => {
-@@ -536,9 +515,12 @@
-   assert.equal(quotaEl.nextElementSibling, settingsBtn, '#ag-quota must sit right before settings-button');
-   assert.ok(quotaEl.innerHTML.includes('Gemini'), 'Secondary pool mini row should show Gemini when Claude is active');
-   assert.ok(quotaEl.innerHTML.includes('>5h<') && quotaEl.innerHTML.includes('>7d<'), 'Windows must be labelled 5h / 7d');
-+  assert.ok(quotaEl.innerHTML.indexOf('>7d<') < quotaEl.innerHTML.indexOf('>5h<'), 'Active Claude/GPT pool shows weekly quota before five-hour quota');
-   assert.ok(quotaEl.innerHTML.includes('当前') && quotaEl.innerHTML.includes('Opus 5.5'), 'Active pool header shows badge and model');
-   assert.ok(quotaEl.innerHTML.includes('90<small>%</small>'), 'Active pool shows exact percentage');
-+  assert.equal(quotaEl.getAttribute('data-style'), 'segments');
-   assert.equal(quotaEl.getAttribute('data-ostyle'), 'lines');
-+  assert.ok(quotaEl.innerHTML.includes('ag-quota-bar'), 'Active pool uses segmented bars');
-   const foot = metricsTt.querySelector('.ag-quota-tt');
-   assert.ok(foot && foot.innerHTML.includes('Claude·GPT') && foot.innerHTML.includes('>7d<'), 'Telemetry panel footer shows active pool quota');
- 
-@@ -548,48 +530,19 @@
-   modelTrigger.innerText = 'Gemini 3.8 Flash (Low)';
-   if (observerCb) observerCb();
-   assert.equal(fetchCalls.length, 2, 'Model change must NOT refetch quota API');
-+  assert.ok(quotaEl.innerHTML.indexOf('>7d<') < quotaEl.innerHTML.indexOf('>5h<'), 'Active Gemini also shows weekly quota before five-hour quota');
-   assert.ok(quotaEl.innerHTML.includes('Claude·GPT'), 'Secondary pool mini row should switch to Claude·GPT');
- 
-   // Hovering #ag-quota must NOT open any popover panel
-   quotaEl.dispatch('mouseenter');
-   assert.equal(fakeDoc.getElementById('ag-quota-popover'), null, 'Sidebar quota block must not open a hover popover');
- 
--  // Instant graphic style switching via __ag_set_quota_style without re-fetching API
--  sandbox.__ag_set_quota_style('bar');
--  assert.equal(quotaEl.getAttribute('data-style'), 'bar');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-cbar-main'));
--
--  sandbox.__ag_set_quota_style('rings');
--  assert.equal(quotaEl.getAttribute('data-style'), 'rings');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-ring-svg'));
--
--  sandbox.__ag_set_quota_style('gauge');
--  assert.equal(quotaEl.getAttribute('data-style'), 'gauge');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-gauge-svg'));
--
--  sandbox.__ag_set_quota_style('dots');
--  assert.equal(quotaEl.getAttribute('data-style'), 'dots');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-dots'));
--
--  sandbox.__ag_set_quota_style('compact');
--  assert.equal(quotaEl.getAttribute('data-style'), 'compact');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-vticks'));
--
--  sandbox.__ag_set_quota_other_style('hidden');
--  assert.ok(!quotaEl.innerHTML.includes('Claude·GPT'), 'Hidden other-pool style must not render the idle pool');
--  assert.ok(!quotaEl.innerHTML.includes('ag-quota-sep'));
--  sandbox.__ag_set_quota_other_style('text');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-o-time') && quotaEl.innerHTML.includes('Claude·GPT'), 'Text other-pool style must include concrete reset times');
--  sandbox.__ag_set_quota_other_style('segments');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-mseg') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Segments other-pool style must include concrete reset times');
--  sandbox.__ag_set_quota_other_style('rings');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-o-rcol') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Rings other-pool style must include concrete reset times');
--  sandbox.__ag_set_quota_other_style('lines');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-o-grid') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Lines other-pool style must include concrete reset times');
--  sandbox.__ag_set_quota_other_style('rows');
--  assert.ok(quotaEl.innerHTML.includes('ag-quota-orow'));
--
--  assert.equal(fetchCalls.length, 2, 'Switching display graphic styles must never trigger extra quota fetches');
-+  const inactiveClaude = quotaEl.innerHTML.slice(quotaEl.innerHTML.indexOf('Claude·GPT'));
-+  assert.ok(inactiveClaude.includes('ag-quota-bar'), 'Idle pool uses the same segmented bars');
-+  assert.ok(inactiveClaude.includes('ag-quota-head') && inactiveClaude.includes('ag-quota-pct') && inactiveClaude.includes('ag-quota-time'), 'Idle pool shares the active pool label, percentage and reset-time layout');
-+  assert.ok(inactiveClaude.indexOf('>7d<') < inactiveClaude.indexOf('>5h<'), 'Weekly remains above five-hour in idle pools');
-+  assert.equal(sandbox.__ag_set_quota_style, undefined);
-+  assert.equal(sandbox.__ag_set_quota_other_style, undefined);
- 
-   // Cleanup removes DOM nodes, restores service tap, and clears all intervals
-   assert.ok(intervals.size >= 2, 'Fetch and countdown timers should be active while mounted');
-@@ -989,10 +942,9 @@
-   assert.ok(foot && foot.innerHTML.includes('Active') && foot.innerHTML.includes('>5h<'), 'Panel footer still renders');
- });
- 
--test('gauge style renders enlarged 56x30 SVG arc and high-specificity percentage CSS to avoid 100% overlap (Issue #13)', async () => {
-+test('Quota sidebar uses segmented bars and shows other pools with legacy style preferences', async () => {
-   const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
-   const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
--  const css = fs.readFileSync(path.join(ROOT_DIR, 'core', 'styles', '35-quota.css'), 'utf8');
- 
-   const body = new FakeElement('BODY');
-   body._isRoot = true;
-@@ -1018,8 +970,9 @@
-     __AG_BOOT_PAYLOAD__: {
-       version: '1.4.1-test', platform: 'darwin', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
-       quotaStyle: 'gauge',
-+      quotaOtherStyle: 'hidden',
-       modules: { theme: false, i18n: false, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
--      selectors: {}, userConfig: { quotaStyle: 'gauge', modules: { quota: false, quotaSidebar: true } }, customJs: ''
-+      selectors: {}, userConfig: { quotaStyle: 'gauge', quotaOtherStyle: 'hidden', modules: { quota: false, quotaSidebar: true } }, customJs: ''
-     },
-     location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
-     navigator: { platform: 'MacIntel', onLine: true },
-@@ -1038,29 +991,11 @@
-   await new Promise((r) => setImmediate(r));
- 
-   const quotaEl = fakeDoc.getElementById('ag-quota');
--  assert.ok(quotaEl, 'Sidebar quota element should mount in gauge style');
--  assert.ok(
--    quotaEl.innerHTML.includes('width="56" height="30" viewBox="0 0 56 30"'),
--    'Gauge SVG must use enlarged 56x30 geometry'
--  );
--  assert.ok(
--    quotaEl.innerHTML.includes('d="M4 27 A24 24 0 0 1 52 27"'),
--    'Gauge SVG arc path must span r=24 semicircle'
--  );
--  assert.ok(
--    quotaEl.innerHTML.includes('<b class="ag-quota-gauge-pct">100%</b>'),
--    'Gauge tile should render 100% inside b.ag-quota-gauge-pct'
--  );
--  assert.match(
--    css,
--    /#ag-quota \.ag-quota-tile b\.ag-quota-gauge-pct\s*\{[^}]*font-size:\s*10\.5px;/,
--    '35-quota.css must override #ag-quota .ag-quota-tile b specificity for gauge percentage text'
--  );
--  assert.match(
--    css,
--    /#ag-quota \.ag-quota-gauge-dial\s*\{[^}]*width:\s*56px;[^}]*height:\s*30px;/,
--    '35-quota.css must match 56x30 gauge dial container dimensions'
--  );
-+  assert.ok(quotaEl, 'Sidebar quota element should mount with legacy preferences');
-+  assert.equal(quotaEl.getAttribute('data-style'), 'segments');
-+  assert.ok(quotaEl.innerHTML.includes('ag-quota-bar'));
-+  assert.ok(quotaEl.innerHTML.includes('ag-quota-o'), 'Legacy hidden preference does not hide other pools');
-+  assert.ok(!quotaEl.innerHTML.includes('ag-quota-gauge'));
-   for (const fn of sandbox.__ag_cleanup_fns) fn();
- });
- 
-@@ -1170,43 +1105,23 @@
-   );
- });
- 
--test('Quota-C: formatQuotaCountdownLabel respects compact for <24h and 35-quota.css prevents crow/orow reset-time overflow', async () => {
-+test('Quota-C: local reset dates appear in segmented active and idle pools', async () => {
-   const h = loadQuotaHelpers();
-   const baseNow = new Date(2026, 10, 26, 8, 0, 0).getTime();
-   const under24h = { resetMs: baseNow + (14 * 60 + 30) * 60000, remainingFraction: 0.72 };
- 
--  // Non-compact (<24h) preserved verbatim
--  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, false), '14:30 后重置');
--  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, false), 'resets 14:30');
--
--  // Compact (<24h) emits concise width-safe countdown
--  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, true), '14:30 后');
--  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, true), '14:30');
--
--  // CSS assertions: flexible 4th grid column + ellipsis truncation on crow/orow reset time
-+  // Chinese labels use the actual local reset instant, including short windows
-+  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow), '11月26日周四22:30重置');
-+  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow), 'resets 14:30');
-+
-   const css = fs.readFileSync(path.join(ROOT_DIR, 'core', 'styles', '35-quota.css'), 'utf8');
-   assert.match(
-     css,
--    /#ag-quota \.ag-quota-crow\s*\{[^}]*grid-template-columns:\s*22px\s+minmax\([^)]+\)\s+minmax\([^)]+\)\s+minmax\(54px,\s*auto\);/,
--    '.ag-quota-crow must use flexible minmax(54px, auto) 4th column instead of fixed 54px'
--  );
--  assert.match(
--    css,
--    /#ag-quota \.ag-quota-crow em\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
--    '.ag-quota-crow em must clip overflow cleanly with ellipsis'
--  );
--  assert.match(
--    css,
--    /#ag-quota \.ag-quota-orow\s*\{[^}]*grid-template-columns:\s*22px\s+minmax\([^)]+\)\s+minmax\([^)]+\)\s+minmax\(54px,\s*auto\);/,
--    '.ag-quota-orow must use flexible minmax(54px, auto) 4th column instead of fixed 54px'
--  );
--  assert.match(
--    css,
--    /#ag-quota \.ag-quota-orow em\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
--    '.ag-quota-orow em must clip overflow cleanly with ellipsis'
--  );
--
--  // End-to-end runtime verification for compact/rows rendering and standalone Gemini 4 Argon pool selection
-+    /#ag-quota \.ag-quota-time\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
-+    'Segmented pool reset time must clip overflow with ellipsis'
-+  );
-+
-+  // Render both pool types and select the standalone Gemini 4 Argon pool.
-   const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
-   const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
- 
-@@ -1307,20 +1222,20 @@
-     'Active pool header must display standalone Gemini 4 Argon label'
-   );
-   assert.ok(
--    quotaEl.innerHTML.includes('<span class="ag-quota-o-name">Gemini</span>'),
-+    quotaEl.innerHTML.includes('<span class="ag-quota-hd-name">Gemini</span>'),
-     'Idle pool header must remain distinct as Gemini'
-   );
-   assert.ok(
--    quotaEl.innerHTML.includes('<em>14:30 后</em>'),
--    'Compact style must render concise <24h reset label without 后重置 overflow'
-+    quotaEl.innerHTML.includes('<span class="ag-quota-time">11月26日周四22:30重置</span>'),
-+    'Active pool must render an absolute local reset date and time'
-   );
-   assert.ok(
--    quotaEl.innerHTML.includes('<em>4:43 后</em>'),
--    'Rows other-pool style must render concise <24h reset label'
-+    quotaEl.innerHTML.includes('<span class="ag-quota-time">11月26日周四12:43重置</span>'),
-+    'Idle pool must render an absolute local reset date and time'
-   );
-   assert.ok(
-     !quotaEl.innerHTML.includes('后重置'),
--    'Compact and rows styles must not emit verbose 后重置 text'
-+    'Segmented pools must not emit verbose 后重置 text'
-   );
- 
-   for (const fn of sandbox.__ag_cleanup_fns) fn();
---- a/core/daemon/cdp-bridge.mjs
-+++ b/core/daemon/cdp-bridge.mjs
-@@ -1129,8 +1129,6 @@
-                     enabled: activeConfig.enabled,
-                     telemetryLayout: activeConfig.telemetryLayout,
-                     telemetryCacheMode: activeConfig.telemetryCacheMode,
--                    quotaStyle: activeConfig.quotaStyle,
--                    quotaOtherStyle: activeConfig.quotaOtherStyle,
-                     activityView: activeConfig.activityView,
-                     fonts: Object.assign({ mode: 'global', global: '', ui: '', chat: '', code: '' }, activeConfig.fonts || {}),
-                     promptSuggestionModel: activeConfig.promptSuggestionModel,
-@@ -1213,8 +1211,6 @@
-                     enabled: activeConfig.enabled,
-                     telemetryLayout: activeConfig.telemetryLayout,
-                     telemetryCacheMode: activeConfig.telemetryCacheMode,
--                    quotaStyle: activeConfig.quotaStyle,
--                    quotaOtherStyle: activeConfig.quotaOtherStyle,
-                     activityView: activeConfig.activityView,
-                     fonts: Object.assign({ mode: 'global', global: '', ui: '', chat: '', code: '' }, activeConfig.fonts || {}),
-                     promptSuggestionModel: activeConfig.promptSuggestionModel,
 --- a/core/runtime/90-tail.js
 +++ b/core/runtime/90-tail.js
 @@ -7,8 +7,6 @@
@@ -1530,7 +1183,7 @@
    --ag-q-line: rgba(255, 255, 255, 0.08);
    --ag-q-badge-bg: #e6e6ea;
    --ag-q-badge-fg: #141417;
-@@ -120,9 +113,6 @@
+@@ -128,9 +121,6 @@
    background: var(--ag-q-c);
    transition: width 220ms ease, background-color 150ms ease;
  }
@@ -1540,7 +1193,7 @@
  .ag-quota-cbar.ag-quota-mb {
    height: 2px;
    flex: 1;
-@@ -146,87 +136,6 @@
+@@ -154,87 +144,6 @@
    inset: 0 auto 0 0;
    background: var(--ag-q-c);
    transition: width 220ms ease, background-color 150ms ease;
@@ -1628,7 +1281,7 @@
  }
  
  /* ---------- sidebar block ---------- */
-@@ -307,105 +216,6 @@
+@@ -315,105 +224,6 @@
    white-space: nowrap;
  }
  
@@ -1734,7 +1387,7 @@
  #ag-quota .ag-quota-sep {
    height: 0;
    margin: 7px 0 0;
-@@ -419,151 +229,19 @@
+@@ -427,151 +237,19 @@
  #ag-quota .ag-quota-o {
    font-size: 10.5px;
  }
@@ -1892,7 +1545,7 @@
    align-items: center;
 --- a/core/styles/45-settings-ui.css
 +++ b/core/styles/45-settings-ui.css
-@@ -623,83 +623,6 @@
+@@ -721,83 +721,6 @@
    outline-offset: 1px;
  }
  
@@ -1976,6 +1629,438 @@
  /* Custom Fonts Section (clean native dropdown triggers) */
  #ag-settings-pane .ag-s-link-btn {
    padding: 0;
+--- a/install.mjs
++++ b/install.mjs
+@@ -245,12 +245,6 @@
+   }
+   if (!currentCfg.telemetryLayout) currentCfg.telemetryLayout = 'compact';
+   if (!currentCfg.telemetryCacheMode) currentCfg.telemetryCacheMode = 'session';
+-  if (!['segments', 'bar', 'rings', 'gauge', 'dots', 'compact'].includes(currentCfg.quotaStyle)) {
+-    currentCfg.quotaStyle = 'segments';
+-  }
+-  if (!['lines', 'text', 'segments', 'rings', 'rows', 'hidden'].includes(currentCfg.quotaOtherStyle)) {
+-    currentCfg.quotaOtherStyle = 'lines';
+-  }
+   if (!currentCfg.fonts || typeof currentCfg.fonts !== 'object') {
+     currentCfg.fonts = { mode: 'global', global: '', ui: '', chat: '', code: '' };
+   } else {
+@@ -268,6 +262,7 @@
+   const allowedModules = new Set([
+     'theme',
+     'i18n',
++    'pluginUiChinese',
+     'metrics',
+     'quota',
+     'quotaSidebar',
+--- a/tests/prompt-suggestions.test.mjs
++++ b/tests/prompt-suggestions.test.mjs
+@@ -1980,3 +1980,13 @@
+   assert.equal(kbdEn.title, 'Press Tab or → to accept suggestion');
+   for (const fn of hEn.window.__ag_cleanup_fns) fn();
+ });
++
++test('plugin Chinese hint works while app localization stays disabled', () => {
++  const h = createPromptSuggestionsHarness({ modules: { i18n: false, pluginUiChinese: true } });
++  const pane = h.makePane({ cascadeId: 'plugin-zh-only', userText: 'hello', assistantText: 'Done.' });
++  h.body.appendChild(pane.view);
++  h.flushTimers({ maxDelay: 1000 });
++  h.window.__ag_on_prompt_suggestion(h.requests[0].reqId, { ok: true, completed: true, suggestion: 'Run tests' });
++  assert.equal(pane.host.querySelector('.ag-prompt-ghost-kbd').title, '按 Tab 或 → 填入预测输入');
++  for (const fn of h.window.__ag_cleanup_fns) fn();
++});
+--- a/tests/quota-ui.test.mjs
++++ b/tests/quota-ui.test.mjs
+@@ -74,9 +74,6 @@
+       matchActiveQuotaGroupIndex,
+       classifyQuotaLevel,
+       computeQuotaSegments,
+-      computeQuotaDotLevels,
+-      normalizeQuotaStyle,
+-      normalizeQuotaOtherStyle,
+       formatQuotaCountdownLabel,
+       formatQuotaModelShort,
+       formatQuotaCountdown,
+@@ -303,17 +300,25 @@
+   assert.equal(h.formatQuotaCountdown(baseNow + 5 * 3600000, 1, baseNow), '—');
+   assert.equal(h.formatQuotaCountdown(null, 0.5, baseNow), '—');
+ 
+-  assert.equal(h.formatQuotaResetDetail(baseNow + (4 * 60 + 43) * 60000, 0.9, true, baseNow), '4 小时 43 分后');
++  assert.equal(h.formatQuotaResetDetail(baseNow + (4 * 60 + 43) * 60000, 0.9, true, baseNow), '11月26日周四12:43');
+   assert.equal(h.formatQuotaResetDetail(baseNow + (4 * 60 + 43) * 60000, 0.9, false, baseNow), 'in 4h 43m');
+   assert.equal(h.formatQuotaResetDetail(baseNow + 5 * 3600000, 1, true, baseNow), '—');
+ 
+   // Next Monday 08:00 (4 days after Thursday 08:00)
+   const monReset = baseNow + 4 * 24 * 3600000;
+-  assert.equal(h.formatQuotaResetDetail(monReset, 0.51, true, baseNow), '周一 08:00');
++  assert.equal(h.formatQuotaResetDetail(monReset, 0.51, true, baseNow), '11月30日周一08:00');
+   assert.equal(h.formatQuotaResetDetail(monReset, 0.51, false, baseNow), 'Mon 08:00');
+-});
+-
+-test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and normalizeQuotaStyle work accurately', () => {
++  const decemberReset = new Date(2026, 11, 3, 20, 17).getTime();
++  assert.equal(h.formatQuotaCountdownLabel({ resetMs: decemberReset, remainingFraction: 0.85 }, true, baseNow), '12月3日周四20:17重置');
++  const midnightNow = new Date(2026, 10, 30, 23, 30).getTime();
++  const crossMonth = { resetMs: midnightNow + 3600000, remainingFraction: 0.72 };
++  assert.equal(h.formatQuotaCountdownLabel(crossMonth, true, midnightNow), '12月1日周二00:30重置');
++  assert.equal(h.formatQuotaCountdownLabel({ ...crossMonth, remainingFraction: 1 }, true, midnightNow), '满额');
++  assert.equal(h.formatQuotaCountdownLabel({ resetMs: null, remainingFraction: 0.72 }, true, baseNow), '—');
++  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow - 1, remainingFraction: 0.72 }, true, baseNow), '—');
++});
++
++test('classifyQuotaLevel and computeQuotaSegments work accurately', () => {
+   const h = loadQuotaHelpers();
+ 
+   assert.equal(h.classifyQuotaLevel(31), 'ok');
+@@ -327,17 +332,6 @@
+   assert.deepEqual(Array.from(h.computeQuotaSegments(0)), [0, 0, 0, 0, 0]);
+   assert.deepEqual(Array.from(h.computeQuotaSegments(10)), [50, 0, 0, 0, 0]);
+ 
+-  assert.deepEqual(Array.from(h.computeQuotaDotLevels(55, 10)), [
+-    'full', 'full', 'full', 'full', 'full', 'part', 'empty', 'empty', 'empty', 'empty'
+-  ]);
+-  assert.equal(h.normalizeQuotaStyle('rings'), 'rings');
+-  assert.equal(h.normalizeQuotaStyle('gauge'), 'gauge');
+-  assert.equal(h.normalizeQuotaStyle('dots'), 'dots');
+-  assert.equal(h.normalizeQuotaStyle('compact'), 'compact');
+-  assert.equal(h.normalizeQuotaStyle('invalid'), 'segments');
+-  assert.equal(h.normalizeQuotaOtherStyle('hidden'), 'hidden');
+-  assert.equal(h.normalizeQuotaOtherStyle('rows'), 'rows');
+-  assert.equal(h.normalizeQuotaOtherStyle('bogus'), 'lines');
+   assert.equal(h.formatQuotaModelShort('Claude Opus 5.5 (High)'), 'Opus 5.5');
+   assert.equal(h.formatQuotaModelShort('Gemini 3.8 Flash (Low)'), '3.8 Flash');
+   assert.equal(
+@@ -355,12 +349,11 @@
+   assert.equal(h.formatQuotaModelShort('Orchestrator (Neon)'), 'Orch·Neon');
+   assert.equal(h.formatQuotaModelShort('Orchestrator'), 'Orchestrator');
+   const baseNow = new Date(2026, 10, 26, 8, 0, 0).getTime(); // Thu Nov 26 2026 08:00 local
+-  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 283 * 60000, remainingFraction: 0.9 }, true, baseNow), '4:43 后重置');
+-  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, true, baseNow), '周一 08:00 重置');
+-  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, true, baseNow, true), '周一 08:00');
++  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 283 * 60000, remainingFraction: 0.9 }, true, baseNow), '11月26日周四12:43重置');
++  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, true, baseNow), '11月30日周一08:00重置');
+   assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 3600000, remainingFraction: 1 }, true, baseNow), '满额');
+   assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 283 * 60000, remainingFraction: 0.9 }, false, baseNow), 'resets 4:43');
+-  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, false, baseNow, true), 'Mon 08:00');
++  assert.equal(h.formatQuotaCountdownLabel({ resetMs: baseNow + 4 * 86400000, remainingFraction: 0.5 }, false, baseNow), 'resets Mon 08:00');
+ 
+   // hasExpiredQuotaBucket ignores 100% full buckets with stale resetMs, flags <100% buckets past resetMs
+   assert.equal(
+@@ -404,32 +397,18 @@
+   );
+ });
+ 
+-test('sanitizeConfigPatch toggles modules.quota, validates quotaStyle, and ignores unknown fields', () => {
+-  const baseCfg = {
+-    quotaStyle: 'segments',
+-    modules: { theme: true, i18n: true, metrics: true, quota: true }
+-  };
+-
+-  const p1 = sanitizeConfigPatch(baseCfg, {
++test('sanitizeConfigPatch toggles quota modules and ignores removed styles and unknown settings', () => {
++  const base = { modules: { quota: true, quotaSidebar: true } };
++  const next = sanitizeConfigPatch(base, {
+     quotaStyle: 'rings',
+-    modules: { quota: false }
++    quotaOtherStyle: 'hidden',
++    modules: { quota: false, quotaSidebar: false, unknownMod: true }
+   });
+-  assert.equal(p1.quotaStyle, 'rings');
+-  assert.equal(p1.modules.quota, false);
+-
+-  const p2 = sanitizeConfigPatch(p1, {
+-    quotaStyle: 'rainbow',
+-    modules: { quota: true, unknownMod: true }
+-  });
+-  assert.equal(p2.quotaStyle, 'rings', 'invalid quotaStyle must be ignored');
+-  assert.equal(p2.modules.quota, true);
+-  assert.equal(p2.modules.unknownMod, undefined);
+-
+-  const p3 = sanitizeConfigPatch(p2, { quotaOtherStyle: 'hidden', modules: { quotaSidebar: false } });
+-  assert.equal(p3.quotaOtherStyle, 'hidden');
+-  assert.equal(p3.modules.quotaSidebar, false);
+-  const p4 = sanitizeConfigPatch(p3, { quotaOtherStyle: 'neon' });
+-  assert.equal(p4.quotaOtherStyle, 'hidden', 'invalid quotaOtherStyle must be ignored');
++  assert.equal(next.quotaStyle, undefined);
++  assert.equal(next.quotaOtherStyle, undefined);
++  assert.equal(next.modules.quota, false);
++  assert.equal(next.modules.quotaSidebar, false);
++  assert.equal(next.modules.unknownMod, undefined);
+ });
+ 
+ test('Assembled quota runtime mounts before settings-button, paints cache + refreshes live, switches pool on model change, and cleans up timers/tap', async () => {
+@@ -546,9 +525,12 @@
+   assert.equal(quotaEl.nextElementSibling, settingsBtn, '#ag-quota must sit right before settings-button');
+   assert.ok(quotaEl.innerHTML.includes('Gemini'), 'Secondary pool mini row should show Gemini when Claude is active');
+   assert.ok(quotaEl.innerHTML.includes('>5h<') && quotaEl.innerHTML.includes('>7d<'), 'Windows must be labelled 5h / 7d');
++  assert.ok(quotaEl.innerHTML.indexOf('>7d<') < quotaEl.innerHTML.indexOf('>5h<'), 'Active Claude/GPT pool shows weekly quota before five-hour quota');
+   assert.ok(quotaEl.innerHTML.includes('当前') && quotaEl.innerHTML.includes('Opus 5.5'), 'Active pool header shows badge and model');
+   assert.ok(quotaEl.innerHTML.includes('90<small>%</small>'), 'Active pool shows exact percentage');
++  assert.equal(quotaEl.getAttribute('data-style'), 'segments');
+   assert.equal(quotaEl.getAttribute('data-ostyle'), 'lines');
++  assert.ok(quotaEl.innerHTML.includes('ag-quota-bar'), 'Active pool uses segmented bars');
+   const foot = metricsTt.querySelector('.ag-quota-tt');
+   assert.ok(foot && foot.innerHTML.includes('Claude·GPT') && foot.innerHTML.includes('>7d<'), 'Telemetry panel footer shows active pool quota');
+ 
+@@ -558,48 +540,19 @@
+   modelTrigger.innerText = 'Gemini 3.8 Flash (Low)';
+   if (observerCb) observerCb();
+   assert.equal(fetchCalls.length, 2, 'Model change must NOT refetch quota API');
++  assert.ok(quotaEl.innerHTML.indexOf('>7d<') < quotaEl.innerHTML.indexOf('>5h<'), 'Active Gemini also shows weekly quota before five-hour quota');
+   assert.ok(quotaEl.innerHTML.includes('Claude·GPT'), 'Secondary pool mini row should switch to Claude·GPT');
+ 
+   // Hovering #ag-quota must NOT open any popover panel
+   quotaEl.dispatch('mouseenter');
+   assert.equal(fakeDoc.getElementById('ag-quota-popover'), null, 'Sidebar quota block must not open a hover popover');
+ 
+-  // Instant graphic style switching via __ag_set_quota_style without re-fetching API
+-  sandbox.__ag_set_quota_style('bar');
+-  assert.equal(quotaEl.getAttribute('data-style'), 'bar');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-cbar-main'));
+-
+-  sandbox.__ag_set_quota_style('rings');
+-  assert.equal(quotaEl.getAttribute('data-style'), 'rings');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-ring-svg'));
+-
+-  sandbox.__ag_set_quota_style('gauge');
+-  assert.equal(quotaEl.getAttribute('data-style'), 'gauge');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-gauge-svg'));
+-
+-  sandbox.__ag_set_quota_style('dots');
+-  assert.equal(quotaEl.getAttribute('data-style'), 'dots');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-dots'));
+-
+-  sandbox.__ag_set_quota_style('compact');
+-  assert.equal(quotaEl.getAttribute('data-style'), 'compact');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-vticks'));
+-
+-  sandbox.__ag_set_quota_other_style('hidden');
+-  assert.ok(!quotaEl.innerHTML.includes('Claude·GPT'), 'Hidden other-pool style must not render the idle pool');
+-  assert.ok(!quotaEl.innerHTML.includes('ag-quota-sep'));
+-  sandbox.__ag_set_quota_other_style('text');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-o-time') && quotaEl.innerHTML.includes('Claude·GPT'), 'Text other-pool style must include concrete reset times');
+-  sandbox.__ag_set_quota_other_style('segments');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-mseg') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Segments other-pool style must include concrete reset times');
+-  sandbox.__ag_set_quota_other_style('rings');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-o-rcol') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Rings other-pool style must include concrete reset times');
+-  sandbox.__ag_set_quota_other_style('lines');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-o-grid') && quotaEl.innerHTML.includes('ag-quota-o-time'), 'Lines other-pool style must include concrete reset times');
+-  sandbox.__ag_set_quota_other_style('rows');
+-  assert.ok(quotaEl.innerHTML.includes('ag-quota-orow'));
+-
+-  assert.equal(fetchCalls.length, 2, 'Switching display graphic styles must never trigger extra quota fetches');
++  const inactiveClaude = quotaEl.innerHTML.slice(quotaEl.innerHTML.indexOf('Claude·GPT'));
++  assert.ok(inactiveClaude.includes('ag-quota-bar'), 'Idle pool uses the same segmented bars');
++  assert.ok(inactiveClaude.includes('ag-quota-head') && inactiveClaude.includes('ag-quota-pct') && inactiveClaude.includes('ag-quota-time'), 'Idle pool shares the active pool label, percentage and reset-time layout');
++  assert.ok(inactiveClaude.indexOf('>7d<') < inactiveClaude.indexOf('>5h<'), 'Weekly remains above five-hour in idle pools');
++  assert.equal(sandbox.__ag_set_quota_style, undefined);
++  assert.equal(sandbox.__ag_set_quota_other_style, undefined);
+ 
+   // Cleanup removes DOM nodes, restores service tap, and clears all intervals
+   assert.ok(intervals.size >= 2, 'Fetch and countdown timers should be active while mounted');
+@@ -999,10 +952,9 @@
+   assert.ok(foot && foot.innerHTML.includes('Active') && foot.innerHTML.includes('>5h<'), 'Panel footer still renders');
+ });
+ 
+-test('gauge style renders enlarged 56x30 SVG arc and high-specificity percentage CSS to avoid 100% overlap (Issue #13)', async () => {
++test('Quota sidebar uses segmented bars and shows other pools with legacy style preferences', async () => {
+   const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
+   const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
+-  const css = fs.readFileSync(path.join(ROOT_DIR, 'core', 'styles', '35-quota.css'), 'utf8');
+ 
+   const body = new FakeElement('BODY');
+   body._isRoot = true;
+@@ -1028,8 +980,9 @@
+     __AG_BOOT_PAYLOAD__: {
+       version: '1.4.1-test', platform: 'darwin', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
+       quotaStyle: 'gauge',
++      quotaOtherStyle: 'hidden',
+       modules: { theme: false, i18n: false, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
+-      selectors: {}, userConfig: { quotaStyle: 'gauge', modules: { quota: false, quotaSidebar: true } }, customJs: ''
++      selectors: {}, userConfig: { quotaStyle: 'gauge', quotaOtherStyle: 'hidden', modules: { quota: false, quotaSidebar: true } }, customJs: ''
+     },
+     location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
+     navigator: { platform: 'MacIntel', onLine: true },
+@@ -1048,29 +1001,11 @@
+   await new Promise((r) => setImmediate(r));
+ 
+   const quotaEl = fakeDoc.getElementById('ag-quota');
+-  assert.ok(quotaEl, 'Sidebar quota element should mount in gauge style');
+-  assert.ok(
+-    quotaEl.innerHTML.includes('width="56" height="30" viewBox="0 0 56 30"'),
+-    'Gauge SVG must use enlarged 56x30 geometry'
+-  );
+-  assert.ok(
+-    quotaEl.innerHTML.includes('d="M4 27 A24 24 0 0 1 52 27"'),
+-    'Gauge SVG arc path must span r=24 semicircle'
+-  );
+-  assert.ok(
+-    quotaEl.innerHTML.includes('<b class="ag-quota-gauge-pct">100%</b>'),
+-    'Gauge tile should render 100% inside b.ag-quota-gauge-pct'
+-  );
+-  assert.match(
+-    css,
+-    /#ag-quota \.ag-quota-tile b\.ag-quota-gauge-pct\s*\{[^}]*font-size:\s*10\.5px;/,
+-    '35-quota.css must override #ag-quota .ag-quota-tile b specificity for gauge percentage text'
+-  );
+-  assert.match(
+-    css,
+-    /#ag-quota \.ag-quota-gauge-dial\s*\{[^}]*width:\s*56px;[^}]*height:\s*30px;/,
+-    '35-quota.css must match 56x30 gauge dial container dimensions'
+-  );
++  assert.ok(quotaEl, 'Sidebar quota element should mount with legacy preferences');
++  assert.equal(quotaEl.getAttribute('data-style'), 'segments');
++  assert.ok(quotaEl.innerHTML.includes('ag-quota-bar'));
++  assert.ok(quotaEl.innerHTML.includes('ag-quota-o'), 'Legacy hidden preference does not hide other pools');
++  assert.ok(!quotaEl.innerHTML.includes('ag-quota-gauge'));
+   for (const fn of sandbox.__ag_cleanup_fns) fn();
+ });
+ 
+@@ -1180,43 +1115,23 @@
+   );
+ });
+ 
+-test('Quota-C: formatQuotaCountdownLabel respects compact for <24h and 35-quota.css prevents crow/orow reset-time overflow', async () => {
++test('Quota-C: local reset dates appear in segmented active and idle pools', async () => {
+   const h = loadQuotaHelpers();
+   const baseNow = new Date(2026, 10, 26, 8, 0, 0).getTime();
+   const under24h = { resetMs: baseNow + (14 * 60 + 30) * 60000, remainingFraction: 0.72 };
+ 
+-  // Non-compact (<24h) preserved verbatim
+-  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, false), '14:30 后重置');
+-  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, false), 'resets 14:30');
+-
+-  // Compact (<24h) emits concise width-safe countdown
+-  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, true), '14:30 后');
+-  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, true), '14:30');
+-
+-  // CSS assertions: flexible 4th grid column + ellipsis truncation on crow/orow reset time
++  // Chinese labels use the actual local reset instant, including short windows
++  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow), '11月26日周四22:30重置');
++  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow), 'resets 14:30');
++
+   const css = fs.readFileSync(path.join(ROOT_DIR, 'core', 'styles', '35-quota.css'), 'utf8');
+   assert.match(
+     css,
+-    /#ag-quota \.ag-quota-crow\s*\{[^}]*grid-template-columns:\s*22px\s+minmax\([^)]+\)\s+minmax\([^)]+\)\s+minmax\(54px,\s*auto\);/,
+-    '.ag-quota-crow must use flexible minmax(54px, auto) 4th column instead of fixed 54px'
+-  );
+-  assert.match(
+-    css,
+-    /#ag-quota \.ag-quota-crow em\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
+-    '.ag-quota-crow em must clip overflow cleanly with ellipsis'
+-  );
+-  assert.match(
+-    css,
+-    /#ag-quota \.ag-quota-orow\s*\{[^}]*grid-template-columns:\s*22px\s+minmax\([^)]+\)\s+minmax\([^)]+\)\s+minmax\(54px,\s*auto\);/,
+-    '.ag-quota-orow must use flexible minmax(54px, auto) 4th column instead of fixed 54px'
+-  );
+-  assert.match(
+-    css,
+-    /#ag-quota \.ag-quota-orow em\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
+-    '.ag-quota-orow em must clip overflow cleanly with ellipsis'
+-  );
+-
+-  // End-to-end runtime verification for compact/rows rendering and standalone Gemini 4 Argon pool selection
++    /#ag-quota \.ag-quota-time\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
++    'Segmented pool reset time must clip overflow with ellipsis'
++  );
++
++  // Render both pool types and select the standalone Gemini 4 Argon pool.
+   const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
+   const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
+ 
+@@ -1317,26 +1232,26 @@
+     'Active pool header must display standalone Gemini 4 Argon label'
+   );
+   assert.ok(
+-    quotaEl.innerHTML.includes('<span class="ag-quota-o-name">Gemini</span>'),
++    quotaEl.innerHTML.includes('<span class="ag-quota-hd-name">Gemini</span>'),
+     'Idle pool header must remain distinct as Gemini'
+   );
+   assert.ok(
+-    quotaEl.innerHTML.includes('<em>14:30 后</em>'),
+-    'Compact style must render concise <24h reset label without 后重置 overflow'
++    quotaEl.innerHTML.includes('<span class="ag-quota-time">11月26日周四22:30重置</span>'),
++    'Active pool must render an absolute local reset date and time'
+   );
+   assert.ok(
+-    quotaEl.innerHTML.includes('<em>4:43 后</em>'),
+-    'Rows other-pool style must render concise <24h reset label'
++    quotaEl.innerHTML.includes('<span class="ag-quota-time">11月26日周四12:43重置</span>'),
++    'Idle pool must render an absolute local reset date and time'
+   );
+   assert.ok(
+     !quotaEl.innerHTML.includes('后重置'),
+-    'Compact and rows styles must not emit verbose 后重置 text'
++    'Segmented pools must not emit verbose 后重置 text'
+   );
+ 
+   for (const fn of sandbox.__ag_cleanup_fns) fn();
+ });
+ 
+-test('mountQuotaUi renders paused disabled 5h bucket dimmed alongside exhausted 0% weekly gauge', async () => {
++test('mountQuotaUi renders paused disabled 5h bucket dimmed alongside exhausted weekly segmented bar', async () => {
+   const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
+   const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
+   const baseNow = new Date(2026, 11, 1, 10, 0, 0).getTime();
+@@ -1427,9 +1342,9 @@
+ 
+   const quotaEl = fakeDoc.getElementById('ag-quota');
+   assert.ok(quotaEl, '#ag-quota must mount');
+-  assert.match(quotaEl.innerHTML, /data-level="disabled" data-disabled="true"/, 'Disabled 5h gauge must render dimmed');
+-  assert.match(quotaEl.innerHTML, />24%<\/b>[\s\S]*?>5h<\/span>/, 'Disabled 5h bucket percentage and label must still appear');
+-  assert.match(quotaEl.innerHTML, /data-level="crit"[^>]*>[\s\S]*?>0%<\/b>[\s\S]*?>7d<\/span>/, 'Exhausted weekly gauge must remain crit');
++  assert.match(quotaEl.innerHTML, /data-level="disabled" data-disabled="true"/, 'Disabled 5h segmented bar must render dimmed');
++  assert.match(quotaEl.innerHTML, />5h<\/span><b class="ag-quota-pct">24<small>%<\/small><\/b>/, 'Disabled 5h bucket percentage and label must still appear');
++  assert.match(quotaEl.innerHTML, /data-level="crit"[^>]*>[\s\S]*?>7d<\/span><b class="ag-quota-pct">0<small>%<\/small><\/b>/, 'Exhausted weekly segmented bar must remain crit');
+   assert.match(quotaEl.innerHTML, /class="ag-quota-hd" data-level="crit"/, 'Header dot must reflect active exhausted 7d bucket');
+ 
+   for (const fn of sandbox.__ag_cleanup_fns) fn();
+--- a/tests/settings-ui.test.mjs
++++ b/tests/settings-ui.test.mjs
+@@ -1112,6 +1112,16 @@
+   };
+ }
+ 
++test('Settings retain the quota switches and omit the quota style picker', () => {
++  const h = createSettingsUiHarness({});
++  h.mount('1.4.4-test');
++  const html = h.getPaneHtml();
++  assert.match(html, /id="ag-s-sw-quota"/);
++  assert.match(html, /id="ag-s-sw-quota-sidebar"/);
++  assert.doesNotMatch(html, /ag-s-qstyle|data-quota-(?:other-)?style/);
++  h.cleanup();
++});
++
+ test('75-settings-ui recovers from hot-reload during phase=checking without deadlocking buttons (Issue #17)', () => {
+   // Case A: Pre-existing transient cache with status=idle -> resets cleanly to idle and enables check button
+   const hIdle = createSettingsUiHarness({
+@@ -1949,3 +1959,14 @@
+     await new Promise((resolve) => server.close(resolve));
+   }
+ });
++
++test('downstream plugin localization switch never enables app translation', () => {
++  const base = { modules: { i18n: false, pluginUiChinese: false, metrics: true } };
++  const enabled = sanitizeConfigPatch(base, { modules: { pluginUiChinese: true } });
++  assert.equal(enabled.modules.pluginUiChinese, true);
++  assert.equal(enabled.modules.i18n, false);
++  const disabled = sanitizeConfigPatch(enabled, { modules: { pluginUiChinese: false } });
++  assert.equal(disabled.modules.pluginUiChinese, false);
++  assert.equal(disabled.modules.i18n, false);
++  assert.equal(disabled.modules.metrics, true);
++});
+--- a/tests/usage-analytics-ui.test.mjs
++++ b/tests/usage-analytics-ui.test.mjs
+@@ -124,7 +124,7 @@
+   };
+   const fiber = { memoizedProps: { value: { store, core: { cloudCodeService: quota } } }, return: { memoizedProps: { value: router } } };
+   for (const el of [document.body, toolbar, settingsButton, sidebar, native]) el.__reactFiber$fixture = fiber;
+-  const modules = { usageAnalytics: enabled, i18n: zh, quota: true, quotaSidebar: true };
++  const modules = { usageAnalytics: enabled, i18n: false, pluginUiChinese: zh, quota: true, quotaSidebar: true };
+   const allocateTimer = (fn, ms) => { timers.set(++timerSeq, { fn, ms }); return timerSeq; };
+   const windowEvents = new Element('window');
+   const sandbox = {
 --- a/user/config.json
 +++ b/user/config.json
 @@ -4,8 +4,6 @@
@@ -1987,14 +2072,78 @@
    "fonts": {
      "mode": "global",
      "global": "",
---- a/core/runtime/65-activity-view.js
-+++ b/core/runtime/65-activity-view.js
-@@ -490,7 +490,7 @@
-       }
+--- a/tests/usage-analytics.test.mjs
++++ b/tests/usage-analytics.test.mjs
+@@ -185,6 +185,8 @@
+ });
  
-       function isZhUi() {
--        return Boolean(MODULES.i18n);
-+        return Boolean(MODULES.pluginUiChinese ?? MODULES.i18n);
-       }
+ test('cache survives restart, skips unchanged and empty DBs, reparses WAL changes and prunes removed files', async t => {
++  let writer;
++  t.after(() => writer?.close());
+   const dir = tempDir(t);
+   const cache = path.join(dir, 'private-cache', 'cache.json');
+   const dbFile = createDb(dir, id(1), { created: nowMs, rows: [generation(0)] });
+@@ -197,8 +199,7 @@
+       super(pathname, opts);
+     }
+   }
+-  const writer = new DatabaseSync(dbFile);
+-  t.after(() => writer.close());
++  writer = new DatabaseSync(dbFile);
+   writer.exec('PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0');
+   writer.exec('UPDATE gen_metadata SET data = data WHERE idx = 0');
+   writer.prepare('INSERT INTO gen_metadata VALUES (-1, ?)').run(Buffer.alloc(0));
+--- a/tests/ssh-remote.test.mjs
++++ b/tests/ssh-remote.test.mjs
+@@ -347,10 +347,14 @@
+   ctrl.stop();
+ });
  
-       function readJsonStorage(key, fallback) {
+-test('REMOTE_PY_EXTRACTOR runs cleanly under real python3 --serve, strips prompt text, and feeds sqlite-metrics', async (t) => {
+-  const pyCheck = spawnSync('python3', ['--version'], { encoding: 'utf8', timeout: 3000 });
+-  if (pyCheck.status !== 0) {
+-    t.skip('python3 not installed on test host');
++test('REMOTE_PY_EXTRACTOR runs under Python 3 --serve, strips prompt text, and feeds sqlite-metrics', async (t) => {
++  const commands = process.platform === 'win32' ? ['python3', 'python'] : ['python3'];
++  const python = commands.find(command => {
++    const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 3000 });
++    return result.status === 0 && /^Python 3\./.test(result.stdout.trim());
++  });
++  if (!python) {
++    t.skip('No runnable Python 3 command on the test host');
+     return;
+   }
+ 
+@@ -362,7 +366,7 @@
+     fs.mkdirSync(convDir, { recursive: true });
+     fs.writeFileSync(scriptPath, REMOTE_PY_EXTRACTOR, 'utf8');
+ 
+-    // Build a real SQLite DB via python3 sqlite3 with a secret prompt string inside unkept field 99
++    // Build a real SQLite DB via Python sqlite3 with a secret prompt string inside unkept field 99
+     const dbPath = path.join(convDir, `${cid}.db`);
+     const genRowWithSecret = Buffer.concat([
+       buildTestGenRowProto({ inTok: 1500, outTok: 250, cacheRead: 12000, maxCtx: 512000, maxStepIdx: 3, model: 'Gemini 4 Neon' }),
+@@ -382,11 +386,11 @@
+ con.commit()
+ con.close()
+ `;
+-    const seedRes = spawnSync('python3', ['-c', initPy], { encoding: 'utf8', timeout: 5000 });
++    const seedRes = spawnSync(python, ['-c', initPy], { encoding: 'utf8', timeout: 5000 });
+     assert.equal(seedRes.status, 0, seedRes.stderr);
+ 
+-    const child = spawn('python3', ['-u', scriptPath, '--serve'], {
+-      env: { ...process.env, HOME: tmpHome },
++    const child = spawn(python, ['-u', scriptPath, '--serve'], {
++      env: { ...process.env, HOME: tmpHome, USERPROFILE: tmpHome },
+       stdio: ['pipe', 'pipe', 'pipe']
+     });
+ 
+@@ -431,7 +435,7 @@
+     assert.equal(unchangedMsg.id, 2);
+     assert.equal(unchangedMsg.unchanged, true);
+ 
+-    // Feed real python3 output into mergeRemoteSnapshot + sqlite-metrics
++    // Feed the extractor output into mergeRemoteSnapshot + sqlite-metrics
+     const merged = mergeRemoteSnapshot(null, snapJson);
+     const reader = createMetricsReader({
+       getDatabaseSync: () => null,

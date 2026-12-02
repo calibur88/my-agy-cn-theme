@@ -85,8 +85,8 @@ def install_theme(archives=None):
     stage = stage_theme(source, WORK / 'theme-install')
     target = Path.home() / '.gemini/antigravity/codex-theme'
     target.mkdir(parents=True, exist_ok=True)
-    # Staging already excludes translation and prediction. Keep the inactive Activity View files available.
-    run(['node', '--disable-warning=ExperimentalWarning', stage/'install.mjs', 'install', '--only', 'theme,metrics,fixes'], cwd=target)
+    # Staging excludes translation and prediction. The installer preserves optional feature preferences.
+    run(['node', '--disable-warning=ExperimentalWarning', stage/'install.mjs', 'install'], cwd=target)
     config_path = target / 'user/config.json'
     current = json.loads(config_path.read_text(encoding='utf-8-sig'))
     defaults = json.loads((ROOT / 'config/theme.json').read_text(encoding='utf-8'))
