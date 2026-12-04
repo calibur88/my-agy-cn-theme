@@ -1,10 +1,14 @@
 --- a/src/dictionary.js
 +++ b/src/dictionary.js
-@@ -6,6 +6,7 @@
+@@ -6,6 +6,11 @@
   */
  
  const dictionary = {
 +    "Microphone open timed out": "打开麦克风超时",
++    "Hide name and email": "隐藏姓名和邮箱",
++    "Hide snow": "隐藏雪花",
++    "New conversation each run": "每次运行新建对话",
++    "Same conversation each run": "每次运行沿用同一对话",
      "File": "文件",
      "Edit": "编辑",
      "View": "视图",
@@ -22,23 +26,27 @@
      if (tid && PROTECTED_MARKDOWN_TESTIDS.has(tid)) {
        return true;
 --- /dev/null
-+++ b/tests/downstream-v236.test.js
-@@ -0,0 +1,8 @@
++++ b/tests/downstream-phrases.test.js
+@@ -0,0 +1,12 @@
 +'use strict';
 +const assert=require('assert');
 +const {dictionary}=require('../src/dictionary');
 +const expected={
-+  "Microphone open timed out": "打开麦克风超时"
++  "Microphone open timed out": "打开麦克风超时",
++  "Hide name and email": "隐藏姓名和邮箱",
++  "Hide snow": "隐藏雪花",
++  "New conversation each run": "每次运行新建对话",
++  "Same conversation each run": "每次运行沿用同一对话",
 +};
 +for(const [key,value] of Object.entries(expected)) assert.strictEqual(dictionary[key],value);
-+console.log('Downstream 2.36.0 exact UI phrases: '+Object.keys(expected).length+' passed');
++console.log('Downstream exact UI phrases: '+Object.keys(expected).length+' passed');
 --- a/tests/run-all-tests.js
 +++ b/tests/run-all-tests.js
 @@ -5,6 +5,7 @@
  const { spawn } = require('child_process');
  
  const tests = [
-+  'downstream-v236.test.js',
++  'downstream-phrases.test.js',
    'ticket-01-translation.test.js',
    'ticket-02-dom-skip.test.js',
    'ticket-03-workflow-safety.test.js',

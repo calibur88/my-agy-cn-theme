@@ -8,7 +8,7 @@
 
 | 附件 | 内容 |
 |---|---|
-| `upstream-source-1a5322e1a46e.zip` | 未打补丁的主题上游源码 |
+| `upstream-source-ce664a05dc10.zip` | 未打补丁的主题上游源码 |
 | `upstream-source-1b8353209115.zip` | 未打补丁的本体汉化上游源码 |
 | `downstream-patched-<下游短提交>.zip` | 下游脚本、配置、补丁、已定制主题安装器与汉化引擎 |
 | `release-manifest.json` | 完整提交号、目标版本、各 ZIP 大小与 SHA-256 |
@@ -43,19 +43,19 @@ python scripts/verify_release.py dist
 
 ```powershell
 # 只恢复主题上游；路径支持空格和任意绝对位置
-python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-1a5322e1a46e.zip"
+python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-ce664a05dc10.zip"
 
 # 同时恢复两个上游；可重复传入参数，顺序不限
-python scripts/manage.py prepare --upstream-zip "./example-backups/upstream-source-1a5322e1a46e.zip" --upstream-zip "./example-backups/upstream-source-1b8353209115.zip"
+python scripts/manage.py prepare --upstream-zip "./example-backups/upstream-source-ce664a05dc10.zip" --upstream-zip "./example-backups/upstream-source-1b8353209115.zip"
 
 # 完全离线运行上游回归
-python scripts/manage.py check --upstream-zip "./example-backups/upstream-source-1a5322e1a46e.zip" --upstream-zip "./example-backups/upstream-source-1b8353209115.zip"
+python scripts/manage.py check --upstream-zip "./example-backups/upstream-source-ce664a05dc10.zip" --upstream-zip "./example-backups/upstream-source-1b8353209115.zip"
 
 # 直接离线构建本体汉化；不会安装或重启客户端
 python scripts/manage.py build-localization --asar "./example-backups/app.asar" --upstream-zip "./example-backups/upstream-source-1b8353209115.zip"
 
 # 安装主题也支持本地快照
-python scripts/manage.py install-theme --upstream-zip "./example-backups/upstream-source-1a5322e1a46e.zip"
+python scripts/manage.py install-theme --upstream-zip "./example-backups/upstream-source-ce664a05dc10.zip"
 ```
 
 一旦指定任意 `--upstream-zip`，本次命令所需组件都必须有本地 ZIP；缺少另一份会明确报错，不会悄悄联网补拉。也接受 SHA-256 与锁文件一致的原始 GitHub 下载 ZIP。

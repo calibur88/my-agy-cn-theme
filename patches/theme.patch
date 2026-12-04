@@ -1,6 +1,6 @@
 --- a/core/daemon/cdp-bridge.mjs
 +++ b/core/daemon/cdp-bridge.mjs
-@@ -1168,8 +1168,6 @@
+@@ -1172,8 +1172,6 @@
                      enabled: activeConfig.enabled,
                      telemetryLayout: activeConfig.telemetryLayout,
                      telemetryCacheMode: activeConfig.telemetryCacheMode,
@@ -9,7 +9,7 @@
                      activityView: activeConfig.activityView,
                      fonts: Object.assign({ mode: 'global', global: '', ui: '', chat: '', code: '' }, activeConfig.fonts || {}),
                      promptSuggestionModel: activeConfig.promptSuggestionModel,
-@@ -1252,8 +1250,6 @@
+@@ -1256,8 +1254,6 @@
                      enabled: activeConfig.enabled,
                      telemetryLayout: activeConfig.telemetryLayout,
                      telemetryCacheMode: activeConfig.telemetryCacheMode,
@@ -286,7 +286,7 @@
        }
  
        function untapCloudCodeService() {
-@@ -633,7 +596,7 @@
+@@ -681,7 +644,7 @@
            el = document.createElement('div');
            el.id = 'ag-quota';
            el.className = 'ag-quota';
@@ -295,7 +295,7 @@
          }
          if (!el.__agQuotaClickBound && typeof el.addEventListener === 'function') {
            el.__agQuotaClickBound = true;
-@@ -677,73 +640,10 @@
+@@ -725,73 +688,10 @@
          );
        }
  
@@ -370,7 +370,7 @@
          return out;
        }
  
-@@ -790,79 +690,8 @@
+@@ -838,79 +738,8 @@
          );
        }
  
@@ -451,7 +451,7 @@
          return entries
            .map((e) => {
              const lvl = bucketLevel(e.b);
-@@ -878,9 +707,9 @@
+@@ -926,9 +755,9 @@
                e.b.pct +
                '<small>%</small></b>' +
                '<span class="ag-quota-time">' +
@@ -463,7 +463,7 @@
                '</div>'
              );
            })
-@@ -888,173 +717,35 @@
+@@ -936,173 +765,35 @@
        }
  
        /* ---------------- other pools ---------------- */
@@ -658,7 +658,7 @@
          return html;
        }
  
-@@ -1173,8 +864,8 @@
+@@ -1221,8 +912,8 @@
  
          const el = ensureQuotaMount();
          if (!el) return;
@@ -669,7 +669,7 @@
          el.setAttribute(
            'title',
            MODULES.usageAnalytics
-@@ -1185,26 +876,8 @@
+@@ -1233,26 +924,8 @@
              ? '点击立即刷新额度'
              : 'Click to refresh quota'
          );
@@ -698,7 +698,7 @@
  
        function applyQuotaResponse(res, nowMs = Date.now()) {
          if (disposed) return false;
-@@ -1400,7 +1073,7 @@
+@@ -1448,7 +1121,7 @@
            window.removeEventListener('focus', onWake);
            document.removeEventListener('click', onDocClick, true);
            window.removeEventListener('popstate', onDocClick);
@@ -720,7 +720,7 @@
        function readJsonStorage(key, fallback) {
 --- a/core/runtime/68-usage-analytics.js
 +++ b/core/runtime/68-usage-analytics.js
-@@ -1258,13 +1258,13 @@
+@@ -1287,7 +1287,7 @@
        nav.id = 'ag-analytics-nav-btn';
        nav.setAttribute('data-testid', 'settings-nav-item-UsageAnalytics');
        nav.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 13h12M4 10V7m4 3V3m4 7V5"/></svg><span>' +
@@ -729,10 +729,12 @@
        group.insertBefore(nav, wrap?.nextSibling || null);
        root = document.createElement('div');
        root.id = 'ag-analytics-pane';
-       right.setAttribute('data-ag-analytics-right-pane', '1');
-       right.appendChild(root);
--      pane = createUsageAnalyticsPane({ root, request, closeSettings, isZhUi: () => Boolean(MODULES.i18n), openChat });
-+      pane = createUsageAnalyticsPane({ root, request, closeSettings, isZhUi: () => Boolean(MODULES.pluginUiChinese ?? MODULES.i18n), openChat });
+@@ -1301,7 +1301,7 @@
+             .filter(host => host && !host.startsWith('-') && /^[a-zA-Z0-9_@][a-zA-Z0-9._:@-]{0,127}$/.test(host))
+         )
+       );
+-      pane = createUsageAnalyticsPane({ root, request, isZhUi: () => Boolean(MODULES.i18n), openChat, sshHosts });
++      pane = createUsageAnalyticsPane({ root, request, isZhUi: () => Boolean(MODULES.pluginUiChinese ?? MODULES.i18n), openChat, sshHosts });
        sidebar.addEventListener('click', deactivate, true);
        nav.addEventListener('click', activate);
        if (openRequested) nav.click();
@@ -801,7 +803,7 @@
              modSuggest: '输入框下一句预测',
              modSuggestDescPre: '回复结束后预测下一句指令，按 ',
              modSuggestDescMid: ' 或 ',
-@@ -546,8 +528,8 @@
+@@ -547,8 +529,8 @@
            secWorkflowHint: 'Off by default · Opt-in',
            modTheme: 'Codex Light & Dark Theme',
            modThemeDesc: 'Pure white light and charcoal dark palettes that follow IDE appearance automatically',
@@ -812,7 +814,7 @@
            modFonts: 'Custom Typography',
            modFontsDesc: 'Independent of theme; override UI, chat messages, and monospace code fonts globally or per area',
            fontsDefaultSummary: 'Default',
-@@ -565,22 +547,6 @@
+@@ -566,22 +548,6 @@
            openAnalyticsBtn: 'Open ↗',
            modActivityView: 'Sidebar Activity View',
            modActivityViewDesc: 'Adds the Activity view toggle button and ⌥⌘U / Ctrl+Alt+U shortcut with Priority & daily grouping, 2-line previews, and filters',
@@ -835,7 +837,7 @@
            modSuggest: 'Prompt Suggestions',
            modSuggestDescPre: 'Predicts the next prompt after each turn; press ',
            modSuggestDescMid: ' or ',
-@@ -722,8 +688,6 @@
+@@ -724,8 +690,6 @@
            uiState.config = {
              telemetryLayout: res.config.telemetryLayout || uiState.config.telemetryLayout,
              telemetryCacheMode: res.config.telemetryCacheMode || uiState.config.telemetryCacheMode,
@@ -844,7 +846,7 @@
              fonts: res.config.fonts ? normalizeLocalFonts(res.config.fonts) : uiState.config.fonts,
              promptSuggestionModel: res.config.promptSuggestionModel || uiState.config.promptSuggestionModel,
              sshHosts: Array.isArray(res.config.sshHosts) ? res.config.sshHosts.slice() : uiState.config.sshHosts,
-@@ -917,18 +881,6 @@
+@@ -919,18 +883,6 @@
          }
          if (patch.telemetryLayout) uiState.config.telemetryLayout = patch.telemetryLayout;
          if (patch.telemetryCacheMode) uiState.config.telemetryCacheMode = patch.telemetryCacheMode;
@@ -863,7 +865,7 @@
          if (patch.fonts && typeof patch.fonts === 'object') {
            uiState.config.fonts = normalizeLocalFonts(Object.assign({}, uiState.config.fonts, patch.fonts));
            if (typeof window.__ag_apply_user_fonts === 'function') {
-@@ -1745,184 +1697,11 @@
+@@ -1756,184 +1708,11 @@
          const metricsOn = mods.metrics !== false;
          const quotaOn = mods.quota !== false;
          const analyticsOn = Boolean(mods.usageAnalytics);
@@ -1049,7 +1051,7 @@
          const selInfo = findSelectedModelInfo(cfg.promptSuggestionModel);
          const savedActive = Boolean(window.__ag_settings_saved_until && Date.now() < window.__ag_settings_saved_until);
  
-@@ -2079,10 +1858,10 @@
+@@ -2090,10 +1869,10 @@
                '</label><div class="ag-s-row-desc">' +
                escHtml(s.modI18nDesc) +
                '</div></div>' +
@@ -1062,7 +1064,7 @@
                ' />' +
                '</div></div>' +
                '<div class="ag-s-row"><div class="ag-s-row-main">' +
-@@ -2172,36 +1951,6 @@
+@@ -2183,36 +1962,6 @@
            (quotaSidebarOn ? 'checked' : '') +
            ' />' +
            '</div>' +
@@ -1099,7 +1101,7 @@
            '</div>' +
            '<div class="ag-s-row"><div class="ag-s-row-main">' +
            '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-usage-analytics">' +
-@@ -2358,6 +2107,8 @@
+@@ -2369,6 +2118,8 @@
            (Boolean(mods.activityView) ? 'checked' : '') +
            ' />' +
            '</div></div>' +
@@ -1108,7 +1110,7 @@
            '<div class="ag-s-row">' +
            '<div class="ag-s-row-main">' +
            '<div class="ag-s-row-info">' +
-@@ -2423,6 +2174,7 @@
+@@ -2434,6 +2185,7 @@
            '</div>' +
            '</div>' +
            '</div>' +
@@ -1116,7 +1118,7 @@
            '</div>' +
            '</div>' +
            // Group 5: Plugin Version & Updates
-@@ -2691,24 +2443,6 @@
+@@ -2702,24 +2454,6 @@
              return;
            }
  
@@ -1668,6 +1670,18 @@
 +  assert.equal(pane.host.querySelector('.ag-prompt-ghost-kbd').title, '按 Tab 或 → 填入预测输入');
 +  for (const fn of h.window.__ag_cleanup_fns) fn();
 +});
+--- /dev/null
++++ b/tests/python-fixture.mjs
+@@ -0,0 +1,9 @@
++import { spawnSync } from 'node:child_process';
++
++export function findPython3() {
++  const commands = process.platform === 'win32' ? ['python3', 'python'] : ['python3'];
++  return commands.find(command => {
++    const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 3000 });
++    return result.status === 0 && /^Python 3\./.test(result.stdout.trim());
++  });
++}
 --- a/tests/quota-ui.test.mjs
 +++ b/tests/quota-ui.test.mjs
 @@ -74,9 +74,6 @@
@@ -1943,7 +1957,9 @@
      css,
 -    /#ag-quota \.ag-quota-crow\s*\{[^}]*grid-template-columns:\s*22px\s+minmax\([^)]+\)\s+minmax\([^)]+\)\s+minmax\(54px,\s*auto\);/,
 -    '.ag-quota-crow must use flexible minmax(54px, auto) 4th column instead of fixed 54px'
--  );
++    /#ag-quota \.ag-quota-time\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
++    'Segmented pool reset time must clip overflow with ellipsis'
+   );
 -  assert.match(
 -    css,
 -    /#ag-quota \.ag-quota-crow em\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
@@ -1961,9 +1977,6 @@
 -  );
 -
 -  // End-to-end runtime verification for compact/rows rendering and standalone Gemini 4 Argon pool selection
-+    /#ag-quota \.ag-quota-time\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
-+    'Segmented pool reset time must clip overflow with ellipsis'
-+  );
 +
 +  // Render both pool types and select the standalone Gemini 4 Argon pool.
    const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
@@ -2050,52 +2063,17 @@
 +  assert.equal(disabled.modules.i18n, false);
 +  assert.equal(disabled.modules.metrics, true);
 +});
---- a/tests/usage-analytics-ui.test.mjs
-+++ b/tests/usage-analytics-ui.test.mjs
-@@ -124,7 +124,7 @@
-   };
-   const fiber = { memoizedProps: { value: { store, core: { cloudCodeService: quota } } }, return: { memoizedProps: { value: router } } };
-   for (const el of [document.body, toolbar, settingsButton, sidebar, native]) el.__reactFiber$fixture = fiber;
--  const modules = { usageAnalytics: enabled, i18n: zh, quota: true, quotaSidebar: true };
-+  const modules = { usageAnalytics: enabled, i18n: false, pluginUiChinese: zh, quota: true, quotaSidebar: true };
-   const allocateTimer = (fn, ms) => { timers.set(++timerSeq, { fn, ms }); return timerSeq; };
-   const windowEvents = new Element('window');
-   const sandbox = {
---- a/user/config.json
-+++ b/user/config.json
-@@ -4,8 +4,6 @@
-   "preset": "codex-pure-white",
-   "telemetryLayout": "compact",
-   "telemetryCacheMode": "session",
--  "quotaStyle": "segments",
--  "quotaOtherStyle": "lines",
-   "fonts": {
-     "mode": "global",
-     "global": "",
---- a/tests/usage-analytics.test.mjs
-+++ b/tests/usage-analytics.test.mjs
-@@ -185,6 +185,8 @@
- });
- 
- test('cache survives restart, skips unchanged and empty DBs, reparses WAL changes and prunes removed files', async t => {
-+  let writer;
-+  t.after(() => writer?.close());
-   const dir = tempDir(t);
-   const cache = path.join(dir, 'private-cache', 'cache.json');
-   const dbFile = createDb(dir, id(1), { created: nowMs, rows: [generation(0)] });
-@@ -197,8 +199,7 @@
-       super(pathname, opts);
-     }
-   }
--  const writer = new DatabaseSync(dbFile);
--  t.after(() => writer.close());
-+  writer = new DatabaseSync(dbFile);
-   writer.exec('PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0');
-   writer.exec('UPDATE gen_metadata SET data = data WHERE idx = 0');
-   writer.prepare('INSERT INTO gen_metadata VALUES (-1, ?)').run(Buffer.alloc(0));
 --- a/tests/ssh-remote.test.mjs
 +++ b/tests/ssh-remote.test.mjs
-@@ -347,10 +347,14 @@
+@@ -6,6 +6,7 @@
+ import fs from 'node:fs';
+ import os from 'node:os';
+ import path from 'node:path';
++import { findPython3 } from './python-fixture.mjs';
+ import { EventEmitter } from 'node:events';
+ import { spawn, spawnSync } from 'node:child_process';
+ import {
+@@ -347,10 +348,10 @@
    ctrl.stop();
  });
  
@@ -2104,17 +2082,13 @@
 -  if (pyCheck.status !== 0) {
 -    t.skip('python3 not installed on test host');
 +test('REMOTE_PY_EXTRACTOR runs under Python 3 --serve, strips prompt text, and feeds sqlite-metrics', async (t) => {
-+  const commands = process.platform === 'win32' ? ['python3', 'python'] : ['python3'];
-+  const python = commands.find(command => {
-+    const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 3000 });
-+    return result.status === 0 && /^Python 3\./.test(result.stdout.trim());
-+  });
++  const python = findPython3();
 +  if (!python) {
 +    t.skip('No runnable Python 3 command on the test host');
      return;
    }
  
-@@ -362,7 +366,7 @@
+@@ -362,7 +363,7 @@
      fs.mkdirSync(convDir, { recursive: true });
      fs.writeFileSync(scriptPath, REMOTE_PY_EXTRACTOR, 'utf8');
  
@@ -2123,7 +2097,7 @@
      const dbPath = path.join(convDir, `${cid}.db`);
      const genRowWithSecret = Buffer.concat([
        buildTestGenRowProto({ inTok: 1500, outTok: 250, cacheRead: 12000, maxCtx: 512000, maxStepIdx: 3, model: 'Gemini 4 Neon' }),
-@@ -382,11 +386,11 @@
+@@ -382,11 +383,11 @@
  con.commit()
  con.close()
  `;
@@ -2138,7 +2112,7 @@
        stdio: ['pipe', 'pipe', 'pipe']
      });
  
-@@ -431,7 +435,7 @@
+@@ -431,7 +432,7 @@
      assert.equal(unchangedMsg.id, 2);
      assert.equal(unchangedMsg.unchanged, true);
  
@@ -2147,3 +2121,78 @@
      const merged = mergeRemoteSnapshot(null, snapJson);
      const reader = createMetricsReader({
        getDatabaseSync: () => null,
+--- a/tests/usage-analytics-ui.test.mjs
++++ b/tests/usage-analytics-ui.test.mjs
+@@ -124,7 +124,7 @@
+   };
+   const fiber = { memoizedProps: { value: { store, core: { cloudCodeService: quota } } }, return: { memoizedProps: { value: router } } };
+   for (const el of [document.body, toolbar, settingsButton, sidebar, native]) el.__reactFiber$fixture = fiber;
+-  const modules = { usageAnalytics: enabled, i18n: zh, quota: true, quotaSidebar: true };
++  const modules = { usageAnalytics: enabled, i18n: false, pluginUiChinese: zh, quota: true, quotaSidebar: true };
+   const allocateTimer = (fn, ms) => { timers.set(++timerSeq, { fn, ms }); return timerSeq; };
+   const windowEvents = new Element('window');
+   const sandbox = {
+--- a/tests/usage-analytics.test.mjs
++++ b/tests/usage-analytics.test.mjs
+@@ -3,10 +3,11 @@
+ import fs from 'node:fs';
+ import os from 'node:os';
+ import path from 'node:path';
++import { findPython3 } from './python-fixture.mjs';
+ import http from 'node:http';
+ import vm from 'node:vm';
+ import { EventEmitter } from 'node:events';
+-import { spawn, spawnSync } from 'node:child_process';
++import { spawn } from 'node:child_process';
+ import { DatabaseSync } from 'node:sqlite';
+ import { CACHE_SCHEMA_VERSION, createUsageAnalyticsReader } from '../core/daemon/usage-analytics.mjs';
+ import { createSshRemoteController, REMOTE_PY_EXTRACTOR } from '../core/daemon/ssh-remote.mjs';
+@@ -93,7 +94,8 @@
+ }
+ 
+ test('SSH analytics reads filtered SQLite snapshots, reuses unchanged rollups and invalidates a removed fork parent', async t => {
+-  if (spawnSync('python3', ['--version']).status !== 0) return t.skip('python3 not installed');
++  const python = findPython3();
++  if (!python) return t.skip('No runnable Python 3 command on the test host');
+   const home = tempDir(t);
+   const dir = path.join(home, '.gemini', 'antigravity', 'conversations');
+   fs.mkdirSync(dir, { recursive: true });
+@@ -117,7 +119,7 @@
+   let connections = 0;
+   const ctrl = createSshRemoteController({ spawnImpl() {
+     connections++;
+-    return spawn('python3', ['-u', script, '--serve'], { env: { ...process.env, HOME: home } });
++    return spawn(python, ['-u', script, '--serve'], { env: { ...process.env, HOME: home, USERPROFILE: home } });
+   } });
+   t.after(() => ctrl.stop());
+   const cfg = { enabled: true, modules: { sshRemote: true }, sshHosts: ['test-host'] };
+@@ -297,6 +299,8 @@
+ });
+ 
+ test('cache survives restart, skips unchanged and empty DBs, reparses WAL changes and prunes removed files', async t => {
++  let writer;
++  t.after(() => writer?.close());
+   const dir = tempDir(t);
+   const cache = path.join(dir, 'private-cache', 'cache.json');
+   const dbFile = createDb(dir, id(1), { created: nowMs, rows: [generation(0)] });
+@@ -309,8 +313,7 @@
+       super(pathname, opts);
+     }
+   }
+-  const writer = new DatabaseSync(dbFile);
+-  t.after(() => writer.close());
++  writer = new DatabaseSync(dbFile);
+   writer.exec('PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0');
+   writer.exec('UPDATE gen_metadata SET data = data WHERE idx = 0');
+   writer.prepare('INSERT INTO gen_metadata VALUES (-1, ?)').run(Buffer.alloc(0));
+--- a/user/config.json
++++ b/user/config.json
+@@ -4,8 +4,6 @@
+   "preset": "codex-pure-white",
+   "telemetryLayout": "compact",
+   "telemetryCacheMode": "session",
+-  "quotaStyle": "segments",
+-  "quotaOtherStyle": "lines",
+   "fonts": {
+     "mode": "global",
+     "global": "",

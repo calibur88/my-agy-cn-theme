@@ -13,7 +13,7 @@ Antigravity 的个人独立下游：Codex 外观、插件增强与客户端中�
 - 保留会话统计、额度面板、快捷键与设置修复、SSH 统计组件。SSH 需要自行添加允许的主机。
 - 输入预测模块与对应设置项已移除，避免生成预测会话。
 - 侧栏活动视图和本地用量分析随插件提供，默认关闭。启用后使用同一个「插件汉化」开关。
-- 目前目标客户端 **2.37.0**，本体汉化从匹配的官方原版归档构建。
+- 目前目标客户端 **2.38.0**，本体汉化从匹配的官方原版归档构建。
 
 ## 使用
 
@@ -49,7 +49,7 @@ python scripts/manage.py clean
 
 ```powershell
 python scripts/manage.py snapshot
-python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-1a5322e1a46e.zip"
+python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-ce664a05dc10.zip"
 ```
 
 将 `./example-backups/` 换成实际存放快照的目录。指定本地 ZIP 后不再联网拉取。恢复两个上游可重复传入 `--upstream-zip`。完整的附件说明、离线构建和发布步骤见 [源码快照与离线恢复](docs/source-snapshots.md)。
