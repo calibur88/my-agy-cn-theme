@@ -12,4 +12,4 @@
 
 维护记录中的 `ceodex-ui` 指 Codex 主题插件和下游界面，`antigravity-theme` 指壁纸来源仓。发布时保留两份完整源码快照，壁纸及其许可随定制工具包分发。
 
-黑曜深色、暖炭深色、日光水晶和暖瓷白的侧栏与画布配色使用维护者给定的色值，风格见 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)。开场触发时机参考 [Antigravity Context Viewer 发布记录](https://github.com/elviscjn-cjn/antigravity-context-viewer/releases)。
+黑曜深色与日光水晶的侧栏和画布采用维护者给定的色值。明暗搭配及灰阶点缀参考 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)。

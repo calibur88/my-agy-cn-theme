@@ -56,27 +56,25 @@
                        }
 --- a/core/daemon/paths.mjs
 +++ b/core/daemon/paths.mjs
-@@ -203,6 +203,19 @@
+@@ -203,6 +203,17 @@
    };
  }
  
 +function normalizeAppearancePrefs(raw, fallback = {}) {
-+  const savedAppearance = raw?.appearance === 'prism-crystal' ? 'light' : raw?.appearance === 'codex' ? 'follow-host' : raw?.appearance;
-+  const appearance = ['follow-host', 'dark', 'light', 'native'].includes(savedAppearance)
-+    ? savedAppearance : fallback.appearance || 'follow-host';
-+  const palette = ['obsidian', 'warm'].includes(raw?.palette) ? raw.palette : fallback.palette || 'obsidian';
-+  const lightPreset = ['crystal', 'alabaster'].includes(raw?.lightPreset) ? raw.lightPreset : fallback.lightPreset || 'crystal';
-+  const options = { wallpaper: false, effects: false, projects: true, ...(fallback.options || {}) };
++  const appearance = ['follow-host', 'dark', 'light', 'native'].includes(raw?.appearance)
++    ? raw.appearance : fallback.appearance || 'follow-host';
++  const options = { wallpaper: false, darkEffects: false, lightEffects: false, projects: true };
 +  for (const key of Object.keys(options)) {
++    if (typeof fallback.options?.[key] === 'boolean') options[key] = fallback.options[key];
 +    if (typeof raw?.options?.[key] === 'boolean') options[key] = raw.options[key];
 +  }
-+  return { appearance, palette, lightPreset, options };
++  return { appearance, options };
 +}
 +
  export function sanitizeConfigPatch(currentCfg, patch) {
    const base = currentCfg && typeof currentCfg === 'object' ? JSON.parse(JSON.stringify(currentCfg)) : {};
    if (!patch || typeof patch !== 'object') return base;
-@@ -222,6 +235,9 @@
+@@ -222,6 +233,9 @@
    }
    if (patch.telemetryCacheMode === 'session' || patch.telemetryCacheMode === 'step') {
      base.telemetryCacheMode = patch.telemetryCacheMode;
@@ -86,7 +84,7 @@
    }
    if (patch.fonts && typeof patch.fonts === 'object') {
      const prev = normalizeFontsConfig(base.fonts);
-@@ -349,6 +365,7 @@
+@@ -349,6 +363,7 @@
      const preset = presetRaw === 'codex-dark' || presetRaw === 'onyx-dark' ? 'codex-dark' : 'codex-pure-white';
      const telemetryLayout = userCfg.telemetryLayout === 'detailed' ? 'detailed' : 'compact';
      const telemetryCacheMode = userCfg.telemetryCacheMode === 'step' ? 'step' : 'session';
@@ -94,7 +92,7 @@
      const activityViewConfigured = Boolean(
        !safeMode && userCfg && userCfg.activityView && typeof userCfg.activityView === 'object'
      );
-@@ -463,6 +480,7 @@
+@@ -463,6 +478,7 @@
        telemetryCacheMode,
        activityView,
        activityViewConfigured,
@@ -102,7 +100,7 @@
        fonts,
        contextLimit,
        manualContextLimit,
-@@ -488,9 +506,18 @@
+@@ -488,9 +504,18 @@
        if (base === '40-prompt-suggestions.css') return Boolean(modules.promptSuggestions);
        if (base === '42-usage-analytics.css') return Boolean(modules.usageAnalytics);
        if (base === '45-settings-ui.css') return Boolean(enabled);
@@ -122,7 +120,7 @@
      const customCss = !safeMode && modules.customCss ? readTextSafe(path.join(effectiveUserDir, 'custom.css'), '') : '';
      const rawI18nText = readTextSafe(path.join(CORE_DIR, 'i18n.json'), '');
      let baseDict = {};
-@@ -528,6 +555,7 @@
+@@ -528,6 +553,7 @@
        .update(cachedCoreHash)
        .update(runtimeTemplate)
        .update(baseCss)
@@ -130,7 +128,7 @@
        .update(customCss)
        .update(JSON.stringify(mergedDict))
        .update(customJs)
-@@ -566,6 +594,9 @@
+@@ -566,6 +592,9 @@
        activityViewConfigured,
        fonts,
        cssText: baseCss,
@@ -142,29 +140,21 @@
        i18nDict: mergedDict,
 --- a/core/runtime/00-head.js
 +++ b/core/runtime/00-head.js
-@@ -18,6 +18,49 @@
+@@ -18,6 +18,41 @@
    const BUNDLE_BOOT_SEQ = (window.__ag_bundle_boot_seq = (Number(window.__ag_bundle_boot_seq) || 0) + 1);
    const ENABLED = boot.enabled !== false;
    const CSS_TEXT = boot.cssText || '';
 +  const APPEARANCE_KEY = 'ag-downstream-appearance';
 +  const APPEARANCE_OPTIONS = new Set(['follow-host', 'dark', 'light', 'native']);
-+  const DARK_PALETTES = new Set(['obsidian', 'warm']);
-+  const LIGHT_PALETTES = new Set(['crystal', 'alabaster']);
 +  const crystalAvailable = boot.crystalAvailable === true && boot.modules?.theme !== false;
 +  const canSwitchAppearance = crystalAvailable && !IS_SWARM_PLUGIN_FRAME;
 +  const systemDarkAppearance = window.matchMedia?.('(prefers-color-scheme: dark)');
 +  let appearance = 'codex';
-+  let darkPalette = 'obsidian';
-+  let lightPalette = 'crystal';
 +  let activeAppearance;
 +  if (crystalAvailable) {
 +    try {
 +      const saved = boot.appearancePrefs?.appearance ?? (canSwitchAppearance ? localStorage.getItem(APPEARANCE_KEY) : null);
 +      appearance = APPEARANCE_OPTIONS.has(saved) ? saved : 'follow-host';
-+      const savedDark = boot.appearancePrefs?.palette ?? localStorage.getItem('ag-downstream-dark-palette');
-+      const savedLight = boot.appearancePrefs?.lightPreset ?? localStorage.getItem('ag-downstream-light-preset');
-+      if (DARK_PALETTES.has(savedDark)) darkPalette = savedDark;
-+      if (LIGHT_PALETTES.has(savedLight)) lightPalette = savedLight;
 +    } catch {}
 +  }
 +
@@ -187,12 +177,12 @@
 +
 +  function resolveActiveAppearance(hostDark) {
 +    if (appearance === 'codex' || appearance === 'native') return appearance;
-+    return appearance === 'dark' || (appearance === 'follow-host' && hostDark) ? darkPalette : lightPalette;
++    return appearance === 'dark' || (appearance === 'follow-host' && hostDark) ? 'obsidian' : 'crystal';
 +  }
    const CUSTOM_CSS_TEXT = boot.customCss || '';
    const THEME_VARS = boot.themeVars && typeof boot.themeVars === 'object' ? boot.themeVars : {};
    const USER_FONTS = boot.fonts && typeof boot.fonts === 'object' ? boot.fonts : {};
-@@ -384,7 +427,7 @@
+@@ -384,7 +419,7 @@
      window.__ag_activity_open = false;
      window.__ag_body_ready = false;
      applyThemeVars({});
@@ -201,7 +191,7 @@
        document.documentElement.removeAttribute(attr);
      }
      restoreAllTranslations(document.body);
-@@ -399,10 +442,24 @@
+@@ -399,10 +434,24 @@
      style.id = 'ag-codex-theme';
      if (headTarget) headTarget.appendChild(style);
    }
@@ -214,11 +204,11 @@
 +    activeAppearance = nextAppearance;
 +    const { base, light, dark } = boot.appearanceStyles || {};
 +    const themeCss = nextAppearance === 'native' ? [] : [base, light];
-+    if (nextAppearance === 'codex' || DARK_PALETTES.has(nextAppearance)) themeCss.push(dark);
++    if (nextAppearance === 'codex' || nextAppearance === 'obsidian') themeCss.push(dark);
 +    const nextCssText = [...themeCss, CSS_TEXT].filter(Boolean).join('\n\n') || '/* antigravity-codex-theme active */';
 +    if (style.textContent !== nextCssText) style.textContent = nextCssText;
 +    const root = document.documentElement;
-+    if (DARK_PALETTES.has(nextAppearance) || LIGHT_PALETTES.has(nextAppearance)) {
++    if (nextAppearance === 'obsidian' || nextAppearance === 'crystal') {
 +      root.setAttribute('data-ag-prism-palette', nextAppearance);
 +    } else root.removeAttribute('data-ag-prism-palette');
 +    if (nextAppearance === 'crystal') root.setAttribute('data-ag-prism-crystal', '');
@@ -230,7 +220,7 @@
  
    const detectedOs =
      boot.platform || (/Win/i.test(navigator.platform || '') ? 'win32' : /Mac/i.test(navigator.platform || '') ? 'darwin' : 'linux');
-@@ -410,10 +467,7 @@
+@@ -410,10 +459,7 @@
    if (IS_SWARM_PLUGIN_FRAME) {
      document.documentElement.setAttribute('data-ag-page-type', 'plugin');
    }
@@ -290,7 +280,7 @@
 +      const hostDark = isAntigravityDark();
 +      const selected = resolveActiveAppearance(hostDark);
 +      const appearanceChanged = applyAppearanceStyles(selected);
-+      const isDark = DARK_PALETTES.has(selected) || (!LIGHT_PALETTES.has(selected) && hostDark);
++      const isDark = selected === 'obsidian' || (selected !== 'crystal' && hostDark);
        const targetMode = isDark ? 'dark' : 'light';
 -      const targetPreset = isDark ? PRESETS.CODEX_DARK : PRESETS.CODEX_PURE_WHITE;
 +      const targetPreset = selected === 'native' ? null : isDark ? PRESETS.CODEX_DARK : PRESETS.CODEX_PURE_WHITE;
@@ -315,7 +305,7 @@
      } catch (e) {}
    }
  
-@@ -105,8 +72,19 @@
+@@ -105,8 +72,17 @@
      syncThemePreset();
    };
  
@@ -323,8 +313,6 @@
 +    window.__ag_sync_prism_preferences = (prefs) => {
 +      if (!APPEARANCE_OPTIONS.has(prefs?.appearance)) return;
 +      appearance = prefs.appearance;
-+      if (DARK_PALETTES.has(prefs.palette)) darkPalette = prefs.palette;
-+      if (LIGHT_PALETTES.has(prefs.lightPreset)) lightPalette = prefs.lightPreset;
 +      syncThemePreset();
 +    };
 +    window.__ag_cleanup_fns.push(() => { delete window.__ag_sync_prism_preferences; });
@@ -336,7 +324,7 @@
        window.__ag_last_boot_preset = DEFAULT_PRESET;
        try {
          Storage.prototype.setItem.call(localStorage, 'theme-color-flavor', DEFAULT_PRESET);
-@@ -151,11 +129,21 @@
+@@ -151,11 +127,21 @@
            }
          });
          if (document.body) modeObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -371,7 +359,7 @@
  
 --- /dev/null
 +++ b/core/runtime/80-prism-crystal.js
-@@ -0,0 +1,403 @@
+@@ -0,0 +1,389 @@
 +/**
 + * Part 80: Prism Crystal appearance and optional workbench controls.
 + * Based on the Prism Crystal palette from onlyGuo/antigravity-language (MIT).
@@ -384,6 +372,7 @@
 +    const startupSnowEnabled = false;
 +    const settingsSelector = '[data-testid="settings-button"]';
 +    const projectSelector = '[data-testid="project-header"]';
++    const canvasSelector = '.agy-home, [data-testid="conversation-view"]';
 +    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
 +    const events = new AbortController();
 +    const listen = { signal: events.signal };
@@ -412,7 +401,7 @@
 +    let effects;
 +    let opening;
 +    let openingCleanup;
-+    const options = { wallpaper: false, effects: false, projects: true };
++    const options = { wallpaper: false, darkEffects: false, lightEffects: false, projects: true };
 +    try {
 +      const saved = boot.appearancePrefs?.options ?? JSON.parse(localStorage.getItem(preferenceKey));
 +      for (const key of Object.keys(options)) {
@@ -420,12 +409,22 @@
 +      }
 +    } catch {}
 +
-+    const crystalActive = () => activeAppearance === 'crystal';
-+    const hasPalette = () => DARK_PALETTES.has(activeAppearance) || LIGHT_PALETTES.has(activeAppearance);
++    function appearanceMode() {
++      if (activeAppearance === 'obsidian') return 'dark';
++      if (activeAppearance === 'crystal') return 'light';
++      return '';
++    }
++
++    const hasPalette = () => Boolean(appearanceMode());
++    const effectMode = () => {
++      const mode = appearanceMode();
++      return options[`${mode}Effects`] && !media.matches && !document.hidden ? mode : '';
++    };
 +    const shortcutPrefix = boot.platform === 'darwin' ? '⌘⌥' : 'Ctrl+Alt+';
 +
 +    function applyWallpaper() {
-+      const key = crystalActive() ? 'prism-crystal' : DARK_PALETTES.has(activeAppearance) ? 'rainy-glass' : '';
++      const mode = appearanceMode();
++      const key = mode === 'dark' ? 'rainy-glass' : mode === 'light' ? 'prism-crystal' : '';
 +      const wallpaper = options.wallpaper && wallpapers.get(key);
 +      if (wallpaper) {
 +        root.setAttribute('data-ag-prism-wallpaper', '');
@@ -456,19 +455,28 @@
 +        flake.style.setProperty('--y', ((i * 23) % 84) + '%');
 +        flake.style.setProperty('--delay', ((i % 6) * 45) + 'ms');
 +        flake.style.setProperty('--size', (2 + i % 4) + 'px');
-+        flake.style.setProperty('--duration', (10 + i % 7) + 's');
 +        layer.append(flake);
 +      }
 +      return layer;
 +    }
 +
 +    function syncEffects() {
-+      if (!crystalActive() || !options.effects || media.matches || document.hidden) {
++      const mode = effectMode();
++      const canvas = mode ? document.querySelector(canvasSelector) : null;
++      if (!canvas) {
 +        effects?.remove();
 +        effects = null;
-+      } else if (!effects) {
-+        effects = snowLayer('ag-prism-effects', 12);
-+        document.body.append(effects);
++      } else {
++        if (!effects) {
++          effects = document.createElement('div');
++          effects.id = 'ag-prism-effects';
++          effects.setAttribute('aria-hidden', 'true');
++        }
++        effects.dataset.mode = mode;
++        if (effects.parentElement !== canvas) {
++          effects.toggleAttribute('data-needs-position', getComputedStyle(canvas).position === 'static');
++          canvas.append(effects);
++        }
 +      }
 +      if (opening && (media.matches || document.hidden || appearance === 'native')) {
 +        opening.remove();
@@ -548,7 +556,6 @@
 +    function applyWorkbenchAppearance() {
 +      if (!hasPalette()) setZen(false);
 +      applyWallpaper();
-+      syncEffects();
 +      refreshWorkbench();
 +      refreshGallery?.();
 +    }
@@ -558,12 +565,10 @@
 +      appearance = choice;
 +      if (persist) {
 +        if (typeof window.__agUpdateSettings === 'function') {
-+          window.__agUpdateSettings(JSON.stringify({ patch: { appearancePrefs: { appearance, palette: darkPalette, lightPreset: lightPalette, options } } }));
++          window.__agUpdateSettings(JSON.stringify({ patch: { appearancePrefs: { appearance, options } } }));
 +        } else {
 +          try {
 +            localStorage.setItem(APPEARANCE_KEY, choice);
-+            localStorage.setItem('ag-downstream-dark-palette', darkPalette);
-+            localStorage.setItem('ag-downstream-light-preset', lightPalette);
 +            localStorage.setItem(preferenceKey, JSON.stringify(options));
 +          } catch {}
 +        }
@@ -581,8 +586,6 @@
 +      for (const key of Object.keys(options)) {
 +        if (typeof prefs.options?.[key] === 'boolean') options[key] = prefs.options[key];
 +      }
-+      if (DARK_PALETTES.has(prefs.palette)) darkPalette = prefs.palette;
-+      if (LIGHT_PALETTES.has(prefs.lightPreset)) lightPalette = prefs.lightPreset;
 +      setAppearance(prefs.appearance, false);
 +    };
 +
@@ -600,22 +603,16 @@
 +      header.append(heading, close);
 +      const choices = document.createElement('div');
 +      choices.className = 'ag-appearance-choices';
-+      const palettePickers = document.createElement('div');
-+      palettePickers.className = 'ag-appearance-palettes';
-+      const currentPalette = document.createElement('p');
-+      currentPalette.className = 'ag-appearance-current';
 +      const settings = document.createElement('fieldset');
 +      const legend = document.createElement('legend');
-+      legend.textContent = label('Theme options', '主题选项');
 +      settings.append(legend);
 +
 +      const choicesById = new Map();
-+      const palettesById = new Map();
 +      const inputsByKey = new Map();
 +      for (const [id, text] of [
 +        ['follow-host', label('Follow Antigravity', '跟随 Antigravity')],
-+        ['dark', label('Always dark', '固定深色')],
-+        ['light', label('Always light', '固定浅色')],
++        ['dark', label('Obsidian Dark', '黑曜深色')],
++        ['light', label('Daylight Crystal', '日光水晶')],
 +        ['native', label('Antigravity Original', 'Antigravity 原版')]
 +      ]) {
 +        const button = makeButton(text);
@@ -625,32 +622,9 @@
 +        button.addEventListener('click', () => setAppearance(id));
 +      }
 +
-+      for (const [kind, headingText, presets] of [
-+        ['dark', label('Dark palette', '深色预设'), [['obsidian', 'Obsidian Dark', '黑曜深色'], ['warm', 'Warm Charcoal', '暖炭深色']]],
-+        ['light', label('Light palette', '浅色预设'), [['crystal', 'Daylight Crystal', '日光水晶'], ['alabaster', 'Warm Alabaster', '暖瓷白']]]
-+      ]) {
-+        const group = document.createElement('fieldset');
-+        const groupLabel = document.createElement('legend');
-+        groupLabel.textContent = headingText;
-+        group.append(groupLabel);
-+        for (const [id, english, chinese] of presets) {
-+          const button = makeButton(label(english, chinese));
-+          button.dataset.paletteChoice = id;
-+          button.title = english;
-+          button.addEventListener('click', () => {
-+            if (kind === 'dark') darkPalette = id;
-+            else lightPalette = id;
-+            setAppearance(appearance);
-+          });
-+          palettesById.set(id, button);
-+          group.append(button);
-+        }
-+        palettePickers.append(group);
-+      }
-+
 +      for (const [key, text] of [
 +        ['wallpaper', label('Theme wallpaper', '主题壁纸')],
-+        ['effects', label('Aurora and crystals', '日光水晶极光与漂浮晶面')],
++        ['effects', label('Visual effects', '界面特效')],
 +        ['projects', label('Collapse project lists', '项目列表折叠')]
 +      ]) {
 +        const row = document.createElement('label');
@@ -659,7 +633,9 @@
 +        input.dataset.prismOption = key;
 +        inputsByKey.set(key, input);
 +        input.addEventListener('change', () => {
-+          options[key] = input.checked;
++          const option = key === 'effects' ? `${appearanceMode()}Effects` : key;
++          if (!Object.hasOwn(options, option)) return;
++          options[option] = input.checked;
 +          if (key === 'projects') projectsInitialized = false;
 +          setAppearance(appearance);
 +        });
@@ -674,24 +650,19 @@
 +      });
 +      settings.append(zenButton);
 +      function syncControls() {
++        const mode = appearanceMode();
 +        for (const [id, button] of choicesById) button.setAttribute('aria-pressed', String(id === appearance));
-+        for (const [id, button] of palettesById) {
-+          button.setAttribute('aria-pressed', String(id === darkPalette || id === lightPalette));
++        settings.hidden = !mode;
++        legend.textContent = mode === 'dark' ? label('Obsidian Dark options', '黑曜深色选项') : label('Daylight Crystal options', '日光水晶选项');
++        for (const [key, input] of inputsByKey) {
++          input.checked = options[key === 'effects' ? `${mode}Effects` : key] === true;
 +        }
-+        for (const [key, input] of inputsByKey) input.checked = options[key];
-+        inputsByKey.get('wallpaper').disabled = appearance === 'light' && lightPalette !== 'crystal';
-+        inputsByKey.get('effects').disabled = lightPalette !== 'crystal';
-+        for (const group of palettePickers.children) group.disabled = appearance === 'native';
-+        settings.disabled = appearance === 'native';
-+        zenButton.disabled = !hasPalette();
-+        const currentName = palettesById.get(activeAppearance)?.textContent || label('Antigravity Original', 'Antigravity 原版');
-+        currentPalette.textContent = label('Current: ', '当前：') + currentName;
 +        zenButton.textContent = (zen ? label('Exit focus mode', '退出禅意模式') : label('Focus mode', '禅意模式'))
 +          + ' (' + shortcutPrefix + 'Z)';
 +      }
 +      refreshGallery = syncControls;
 +
-+      dialog.append(header, choices, currentPalette, palettePickers, settings);
++      dialog.append(header, choices, settings);
 +      dialog.addEventListener('close', () => {
 +        dialog.remove();
 +        dialog = null;
@@ -708,6 +679,7 @@
 +      const settings = document.querySelector(settingsSelector);
 +      if (settings && settings.nextElementSibling !== launcher) settings.after(launcher);
 +      updateProjects();
++      syncEffects();
 +    }
 +
 +    function scheduleWorkbench() {
@@ -751,7 +723,9 @@
 +      }
 +    }, listen);
 +    const observer = new MutationObserver(() => {
-+      if (!launcher.isConnected || (hasPalette() && options.projects && !projectsInitialized)) scheduleWorkbench();
++      if (!launcher.isConnected || (hasPalette() && options.projects && !projectsInitialized) || (effectMode() && !effects?.isConnected)) {
++        scheduleWorkbench();
++      }
 +    });
 +    observer.observe(document.body, { childList: true, subtree: true });
 +    applyWorkbenchAppearance();
@@ -1303,7 +1277,7 @@
    --ag-s-selected: var(--sidebar-secondary, #353535);
 --- /dev/null
 +++ b/core/styles/49-prism-crystal.css
-@@ -0,0 +1,405 @@
+@@ -0,0 +1,400 @@
 +/* Prism Crystal palette adapted from onlyGuo/antigravity-language (MIT). */
 +/* Paired palettes use the selected references with the existing Codex controls. */
 +html[data-ag-prism-palette="obsidian"] {
@@ -1319,19 +1293,6 @@
 +  --ag-palette-scheme: dark;
 +}
 +
-+html[data-ag-prism-palette="warm"] {
-+  --ag-palette-sidebar: #10100f;
-+  --ag-palette-canvas: #141413;
-+  --ag-palette-panel: #1d1c1a;
-+  --ag-palette-fg: #f3eee6;
-+  --ag-palette-muted: #b9b0a2;
-+  --ag-palette-border: #332f29;
-+  --ag-palette-accent: #d0b497;
-+  --ag-palette-accent-ink: #211912;
-+  --ag-palette-selection: #312a22;
-+  --ag-palette-scheme: dark;
-+}
-+
 +html[data-ag-prism-palette="crystal"] {
 +  --ag-palette-sidebar: #e8eef6;
 +  --ag-palette-canvas: #f4f7fb;
@@ -1342,19 +1303,6 @@
 +  --ag-palette-accent: #4c58b7;
 +  --ag-palette-accent-ink: #fff;
 +  --ag-palette-selection: #dce7f7;
-+  --ag-palette-scheme: light;
-+}
-+
-+html[data-ag-prism-palette="alabaster"] {
-+  --ag-palette-sidebar: #ebe6dc;
-+  --ag-palette-canvas: #f6f4ee;
-+  --ag-palette-panel: #fffdf9;
-+  --ag-palette-fg: #27221d;
-+  --ag-palette-muted: #594e42;
-+  --ag-palette-border: #d9d0c0;
-+  --ag-palette-accent: #73563d;
-+  --ag-palette-accent-ink: #fff;
-+  --ag-palette-selection: #e8ded0;
 +  --ag-palette-scheme: light;
 +}
 +
@@ -1499,7 +1447,6 @@
 +  background-image: linear-gradient(165deg, #0e0e11a8, #0e0e11c4), var(--ag-prism-wallpaper, none) !important;
 +}
 +
-+#ag-prism-effects,
 +#ag-prism-opening {
 +  position: fixed;
 +  inset: 34px 0 0;
@@ -1507,10 +1454,61 @@
 +  pointer-events: none;
 +}
 +
++:is(.agy-home, [data-testid="conversation-view"]):has(> #ag-prism-effects) {
++  isolation: isolate;
++}
++
++:is(.agy-home, [data-testid="conversation-view"]):has(> #ag-prism-effects[data-needs-position]) {
++  position: relative;
++}
++
++[data-testid="conversation-view"]:has(> #ag-prism-effects) [data-testid="autoscroll-viewport"] {
++  background-color: transparent !important;
++}
++
 +#ag-prism-effects {
-+  z-index: 2;
-+  background: linear-gradient(110deg, transparent 27%, #71baa30e 43%, #846be512 55%, transparent 72%);
-+  animation: ag-prism-aurora 9s ease-in-out infinite alternate;
++  position: absolute;
++  inset: 0;
++  z-index: -1;
++  overflow: hidden;
++  pointer-events: none;
++}
++
++#ag-prism-effects[data-mode="dark"] {
++  --ag-effect-reflection: linear-gradient(126deg, transparent 45%, #afb1b525 51%, #fff4 55%, #d9dadc1f 61%, transparent 70%),
++    radial-gradient(ellipse at 79% 85%, #fff2, transparent 49%);
++  --ag-effect-shard: #e9e9edd4;
++}
++
++#ag-prism-effects[data-mode="light"] {
++  --ag-effect-reflection: linear-gradient(134deg, transparent 17%, #5b65731c 30%, #59657547 39%, #fffc 45%, transparent 56%),
++    radial-gradient(ellipse at 82% 16%, #fff9, transparent 46%);
++  --ag-effect-shard: #505d70bd;
++}
++
++#ag-prism-effects::before,
++#ag-prism-effects::after {
++  content: '';
++  position: absolute;
++}
++
++#ag-prism-effects::before {
++  inset: -15%;
++  background: var(--ag-effect-reflection);
++  animation: ag-prism-reflection 9s ease-in-out infinite alternate;
++}
++
++#ag-prism-effects::after {
++  inset: 6% 4% 12%;
++  background:
++    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 11% 26% / 9px 10px no-repeat,
++    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 19% 63% / 7px 8px no-repeat,
++    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 36% 14% / 7px 8px no-repeat,
++    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 65% 8% / 6px 8px no-repeat,
++    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 78% 29% / 8px 10px no-repeat,
++    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 86% 57% / 7px 9px no-repeat,
++    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 92% 81% / 8px 9px no-repeat;
++  animation: ag-prism-shards 10s ease-in-out infinite alternate;
 +}
 +
 +#ag-prism-opening {
@@ -1523,7 +1521,6 @@
 +  background: linear-gradient(180deg, #bfd9ff78, transparent 43%);
 +}
 +
-+#ag-prism-effects i,
 +#ag-prism-opening i {
 +  position: absolute;
 +  inset-inline-start: var(--x);
@@ -1531,12 +1528,6 @@
 +  height: var(--size);
 +  border: 1px solid #f6fbff;
 +  background: #91b5e5;
-+}
-+
-+#ag-prism-effects i {
-+  inset-block-start: var(--y);
-+  animation: ag-prism-float var(--duration) linear infinite both;
-+  animation-delay: calc(var(--delay) * -10);
 +}
 +
 +#ag-prism-opening i {
@@ -1553,15 +1544,14 @@
 +  #ag-prism-effects, #ag-prism-opening { display: none; }
 +}
 +
-+@keyframes ag-prism-aurora {
-+  from { opacity: .38; }
-+  to { opacity: 1; }
++@keyframes ag-prism-reflection {
++  from { transform: translate(-6%, -2%); opacity: .62; }
++  to { transform: translate(7%, 3%); opacity: 1; }
 +}
 +
-+@keyframes ag-prism-float {
-+  from { transform: translateY(-30px) rotate(30deg); opacity: 0; }
-+  28%, 72% { opacity: .55; }
-+  to { transform: translate(16px, 70px) rotate(80deg); opacity: 0; }
++@keyframes ag-prism-shards {
++  from { transform: translate(-8px, -10px); opacity: .68; }
++  to { transform: translate(15px, 26px); opacity: 1; }
 +}
 +
 +@keyframes ag-prism-opening-fade {
@@ -1666,9 +1656,9 @@
 +}
 +
 +#ag-appearance-gallery button[aria-pressed="true"] {
-+  border-color: var(--primary, #4c58c7);
-+  background: var(--primary, #4c58c7);
-+  color: var(--primary-foreground, #fff);
++  border-color: var(--foreground, #0f172a);
++  background: var(--foreground, #0f172a);
++  color: var(--background, #fff);
 +}
 +
 +#ag-appearance-gallery fieldset {
@@ -1676,10 +1666,6 @@
 +  padding: 8px 10px;
 +  border: 1px solid var(--border, #cbd9ee);
 +  border-radius: 6px;
-+}
-+
-+#ag-appearance-gallery fieldset:disabled {
-+  opacity: .8;
 +}
 +
 +#ag-appearance-gallery label {
@@ -1690,22 +1676,5 @@
 +}
 +
 +#ag-appearance-gallery input {
-+  accent-color: var(--primary, #4c58c7);
-+}
-+
-+.ag-appearance-current {
-+  margin: 10px 0 0;
-+  color: var(--muted-foreground, #52657e);
-+}
-+
-+.ag-appearance-palettes {
-+  display: grid;
-+  grid-template-columns: repeat(2, minmax(0, 1fr));
-+  gap: 8px;
-+}
-+
-+#ag-appearance-gallery .ag-appearance-palettes button {
-+  display: block;
-+  width: 100%;
-+  margin-bottom: 4px;
++  accent-color: var(--foreground, #0f172a);
 +}
