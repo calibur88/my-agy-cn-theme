@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from pathlib import Path
 from asar import Asar
 from upstream import KINDS, local_archives, source_archive, snapshot, verified_source
@@ -53,8 +54,11 @@ def prepare(kind, archives=None):
     info = LOCK[kind]
     directory = WORK / kind
     marker = directory / '.downstream-ready'
-    patch = ROOT / 'patches' / (kind + '.patch')
-    signature = info['commit'] + info['sourceTreeSha256'] + hashlib.sha256(patch.read_bytes()).hexdigest()
+    patches = [ROOT / 'patches' / (kind + '.patch')]
+    if kind == 'theme':
+        patches.extend(ROOT / 'patches' / name for name in ('prism-crystal.patch', 'activity-view-state.patch'))
+    signature = info['commit'] + info['sourceTreeSha256'] + ''.join(
+        hashlib.sha256(patch.read_bytes()).hexdigest() for patch in patches)
     if archives is not None:
         if kind not in archives:raise ValueError('Offline ZIP missing: ' + kind)
         verified_source(archives[kind], kind, LOCK)
@@ -69,8 +73,9 @@ def prepare(kind, archives=None):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
     run(['git', 'init', '-q', directory])
-    if patch.stat().st_size:
-        run(['git', 'apply', '--ignore-space-change', '--ignore-whitespace', patch], cwd=directory)
+    for patch in patches:
+        if patch.stat().st_size:
+            run(['git', 'apply', '--ignore-space-change', '--ignore-whitespace', patch], cwd=directory)
     if kind == 'theme':
         run(['node', 'install.mjs', 'build-manifest'], cwd=directory)
     elif (directory / 'app.asar.ready').is_file() and (directory / 'tests/verify-ready-asar.js').is_file():
@@ -88,7 +93,34 @@ def check(kind, archives=None):
         run(['node', 'tests/run-all-tests.js'], cwd=source)
 
 
-def stage_theme(source, stage):
+def stage_theme_wallpapers(stage, offline):
+    wallpapers = LOCK['wallpapers']
+    url = f'https://raw.githubusercontent.com/{wallpapers["repository"]}/{wallpapers["commit"]}/{wallpapers["directory"]}'
+    stage_assets = stage / 'core/assets'
+    assets_copied = False
+    for filename, asset in wallpapers['files'].items():
+        cache = WORK / filename
+        bundled = ROOT / 'patched/theme/core/assets' / filename
+        source = next((path for path in (bundled, cache) if path.is_file()), None)
+        if source is not None:
+            data = source.read_bytes()
+        elif offline:
+            continue
+        else:
+            with urllib.request.urlopen(f'{url}/{filename}', timeout=20) as response:
+                data = response.read(asset['bytes'] + 1)
+        if len(data) != asset['bytes'] or hashlib.sha256(data).hexdigest() != asset['sha256']:
+            raise ValueError('Wallpaper checksum differs from the pinned file: ' + filename)
+        if source is None:
+            cache.write_bytes(data)
+        stage_assets.mkdir(parents=True, exist_ok=True)
+        (stage_assets / filename).write_bytes(data)
+        assets_copied = True
+    if assets_copied:
+        shutil.copy2(ROOT / 'LICENSES/onlyguo-antigravity-language-MIT.txt', stage_assets / 'LICENSE.txt')
+
+
+def stage_theme(source, stage, offline=False):
     if stage.exists():
         shutil.rmtree(stage)
     stage.mkdir()
@@ -106,13 +138,14 @@ def stage_theme(source, stage):
     config.update({k:v for k,v in defaults.items() if k != 'modules'})
     config.setdefault('modules', {}).update(defaults['modules'])
     config_path.write_text(json.dumps(config,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    stage_theme_wallpapers(stage, offline)
     run(['node', stage/'install.mjs', 'build-manifest'], cwd=stage)
     return stage
 
 
 def install_theme(archives=None):
     source = prepare('theme', archives)
-    stage = stage_theme(source, WORK / 'theme-install')
+    stage = stage_theme(source, WORK / 'theme-install', offline=archives is not None)
     target = Path.home() / '.gemini/antigravity/codex-theme'
     target.mkdir(parents=True, exist_ok=True)
     # Staging excludes translation and prediction. The installer preserves optional feature preferences.

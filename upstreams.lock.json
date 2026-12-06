@@ -13,5 +13,20 @@
     "archiveSha256": "3b5d3960d95d5c75e12e99ad3b4bbadff941affc291fa3d845ca2ca463c13a6d",
     "sourceTreeSha256": "b950236dd238b5af7b8746d74521591227802049c441c9004ec3d6d8b80fb392"
   },
+  "wallpapers": {
+    "repository": "onlyGuo/antigravity-language",
+    "commit": "ce4e1ccc468891bbf434484f67dd1d468ccd35c9",
+    "directory": "assets/wallpapers",
+    "files": {
+      "prism-crystal.jpg": {
+        "bytes": 145638,
+        "sha256": "a79dc8b6e72eeb9fd5fc2d281186f1318d0d82ed37d33cedb05b65f6cc659e0e"
+      },
+      "rainy-glass.jpg": {
+        "bytes": 366847,
+        "sha256": "e9ac00f9e7a8af17f3e4982a35c9c90452846843cc63afa24e4485d191425bb9"
+      }
+    }
+  },
   "targetClient": "2.38.0"
 }

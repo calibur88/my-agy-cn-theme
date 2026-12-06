@@ -1,0 +1,117 @@
+--- a/core/daemon/cdp-bridge.mjs
++++ b/core/daemon/cdp-bridge.mjs
+@@ -1335,6 +1335,7 @@
+                   }
+                   const patchKeys = Object.keys(patch || {});
+                   const isActivityPrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'activityView';
++                  const isActivityOpenOnly = patchKeys.length === 1 && patchKeys[0] === 'activityViewOpen';
+                   const isAppearancePrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'appearancePrefs';
+                   for (const entry of attachedTargets.values()) {
+                     if (!entry.hostConfirmed) continue;
+@@ -1346,7 +1347,7 @@
+                           expression: 'window.__ag_sync_prism_preferences?.(' + JSON.stringify(prefs) + ')'
+                         });
+                       }
+-                      if (!isActivityPrefsOnly && !isAppearancePrefsOnly) {
++                      if (!isActivityPrefsOnly && !isActivityOpenOnly && !isAppearancePrefsOnly) {
+                         if (entry.inject) await entry.inject();
+                         if (entry.syncMetricsForSession) await entry.syncMetricsForSession(true);
+                       }
+--- a/core/daemon/paths.mjs
++++ b/core/daemon/paths.mjs
+@@ -281,6 +281,9 @@
+     }
+     base.activityView = nextAv;
+   }
++  if (typeof patch.activityViewOpen === 'boolean') {
++    base.activityViewOpen = patch.activityViewOpen;
++  }
+ 
+   return base;
+ }
+@@ -305,6 +308,7 @@
+     telemetryLayout: 'compact',
+     telemetryCacheMode: 'session',
+     activityView: normalizeActivityViewConfig({}),
++    activityViewOpen: false,
+     fonts: { mode: 'global', global: '', ui: '', chat: '', code: '' },
+     contextLimit: 'auto',
+     manualContextLimit: 0,
+@@ -370,6 +374,7 @@
+       !safeMode && userCfg && userCfg.activityView && typeof userCfg.activityView === 'object'
+     );
+     const activityView = normalizeActivityViewConfig(activityViewConfigured ? userCfg.activityView : {});
++    const activityViewOpen = !safeMode && userCfg.activityViewOpen === true;
+     const fonts = normalizeFontsConfig(safeMode ? {} : userCfg.fonts);
+ 
+     const rawContextLimit = userCfg.contextLimit;
+@@ -480,6 +485,7 @@
+       telemetryCacheMode,
+       activityView,
+       activityViewConfigured,
++      activityViewOpen,
+       appearancePrefs,
+       fonts,
+       contextLimit,
+@@ -592,6 +598,7 @@
+       telemetryCacheMode,
+       activityView,
+       activityViewConfigured,
++      activityViewOpen,
+       fonts,
+       cssText: baseCss,
+       appearanceStyles,
+--- a/core/runtime/65-activity-view.js
++++ b/core/runtime/65-activity-view.js
+@@ -546,6 +546,7 @@
+ 
+       let disposed = false;
+       let isOpen = Boolean(window.__ag_activity_open);
++      let restoreSavedOpen = !isOpen && boot.activityViewOpen === true;
+       let optionsOpen = false;
+       let menuMode = '';
+       let visibleLimit = PAGE_STEP;
+@@ -2027,8 +2028,8 @@
+             const st = classifyConversationAttention(items[i]);
+             if (st !== 'idle') heldPriorityIds.add(items[i].id);
+           }
+-          // If Antigravity's sidebar is currently collapsed, expand it so Activity View is visible
+-          expandSidebarIfCollapsed();
++          // A manual open reveals the panel even if Antigravity's sidebar is collapsed.
++          if (opts?.expandSidebar !== false) expandSidebarIfCollapsed();
+         } else {
+           dragState = null;
+           pendingRenderAfterDrag = false;
+@@ -2069,11 +2070,15 @@
+ 
+       function toggleActivityView() {
+         if (disposed) return;
++        restoreSavedOpen = false;
+         if (isOpen && isSidebarCollapsed()) {
+           setActivityOpen(true);
+           return;
+         }
+         setActivityOpen(!isOpen);
++        try {
++          window.__agUpdateSettings?.(JSON.stringify({ patch: { activityViewOpen: isOpen } }));
++        } catch {}
+       }
+ 
+       const onActivityPrefsSync = (nextPrefs) => {
+@@ -2954,6 +2959,16 @@
+       ensureObserverTarget();
+       syncPollTimer();
+ 
++      if (restoreSavedOpen) {
++        const restoreAfterPaint = () => setTimeout(() => {
++          if (disposed || !restoreSavedOpen) return;
++          restoreSavedOpen = false;
++          setActivityOpen(true, { expandSidebar: false });
++        }, 0);
++        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(restoreAfterPaint);
++        else restoreAfterPaint();
++      }
++
+       if (Array.isArray(window.__ag_cleanup_fns)) {
+         window.__ag_cleanup_fns.push(() => {
+           disposed = true;

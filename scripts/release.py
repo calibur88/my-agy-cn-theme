@@ -24,7 +24,7 @@ def package_release(output, archives=None):
     revision = manage.run(['git', 'rev-parse', 'HEAD'], cwd=manage.ROOT, capture=True).strip()
     artifacts = [snapshot(kind, manage.WORK, manage.LOCK, output, archives) for kind in KINDS]
     sources = {kind: manage.prepare(kind, archives) for kind in KINDS}
-    theme = manage.stage_theme(sources['theme'], manage.WORK/'release-theme')
+    theme = manage.stage_theme(sources['theme'], manage.WORK/'release-theme', offline=archives is not None)
     files = {}
     for name in ['README.md', 'UPSTREAMS.md', 'AGENTS.md', 'LICENSE', 'upstreams.lock.json']:
         files[name] = (manage.ROOT/name).read_bytes()
@@ -48,7 +48,7 @@ def package_release(output, archives=None):
     artifacts.append(write_zip(output/(stem+'.zip'), files, stem))
     manifest = {'format':1, 'downstreamCommit':revision, 'targetClient':manage.LOCK['targetClient'],
                 'downstreamDirty':bool(manage.run(['git','status','--porcelain'],cwd=manage.ROOT,capture=True).strip()),
-                'upstreams':{kind:manage.LOCK[kind] for kind in KINDS},
+                'upstreams':{kind:manage.LOCK[kind] for kind in (*KINDS, 'wallpapers')},
                 'assets':[{'name':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'bytes':p.stat().st_size} for p in artifacts]}
     manifest_path = output/'release-manifest.json'
     manifest_path.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
