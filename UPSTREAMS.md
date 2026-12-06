@@ -4,8 +4,8 @@
 
 | 组件 | 上游 | 固定基线 | 下游方式 |
 |---|---|---|---|
-| 主题与插件 | https://github.com/nkjDSLcvanv/antigravity-codex-theme | v1.5.2，ce664a0 | 临时下载固定提交，应用 theme.patch |
-| 本体汉化引擎 | https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization | v2.37.0，1b83532 | 临时下载固定提交，应用下游 2.38.0 适配，从本机官方 2.38.0 原版构建 |
+| 主题与插件 | https://github.com/nkjDSLcvanv/antigravity-codex-theme | v1.5.3，93c729c | 临时下载固定提交，应用 theme.patch |
+| 本体汉化引擎 | https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization | v2.38.0.1，ac4f5e7 | 临时下载固定提交，应用 localization.patch，从本机官方 2.38.0 原版构建 |
 
 完整提交与源码归档校验在 upstreams.lock.json。
 

@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from asar import Asar
 from upstream import KINDS, local_archives, source_archive, snapshot, verified_source
@@ -19,6 +20,33 @@ def run(args, cwd=None, capture=False):
     result = subprocess.run([str(x) for x in args], cwd=cwd, check=True,
         text=True, encoding='utf-8', errors='replace', capture_output=capture)
     return result.stdout if capture else ''
+
+
+def refresh_localization_fixture(source):
+    """Sync both embedded translators in the upstream ASAR fixture used by regression tests."""
+    archive_path = source / 'app.asar.ready'
+    archive = Asar(archive_path)
+    script = "process.stdout.write(require('./src/build-injection').buildDomTranslatorInjection());"
+    injection = run(['node', '-e', script], cwd=source, capture=True).encode()
+    start = b'// Antigravity 2.0 Chinese Localization Engine Enhanced'
+    end = b'// Antigravity 2.0 Chinese Localization Engine End'
+    with tempfile.TemporaryDirectory(prefix='localization-fixture-', dir=WORK) as temporary:
+        stage = Path(temporary)
+        for name in ('dist/preload.js', 'dist/ideInstall/wizardPreload.js'):
+            original = archive.read(name)
+            if original.count(start) != 1 or original.count(end) != 1:
+                raise RuntimeError('Unexpected translator markers in upstream test fixture: ' + name)
+            left, right = original.index(start), original.index(end) + len(end)
+            if left >= right - len(end) or not injection.startswith(start) or not injection.endswith(end):
+                raise RuntimeError('Unexpected translator payload in upstream test fixture: ' + name)
+            updated = original[:left] + injection + original[right:]
+            dest = stage / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(updated)
+            (source / 'extracted' / name).write_bytes(updated)
+        staged_asar = stage / 'app.asar.ready'
+        archive.rebuild(stage, staged_asar).validate()
+        os.replace(staged_asar, archive_path)
 
 
 def prepare(kind, archives=None):
@@ -45,6 +73,8 @@ def prepare(kind, archives=None):
         run(['git', 'apply', '--ignore-space-change', '--ignore-whitespace', patch], cwd=directory)
     if kind == 'theme':
         run(['node', 'install.mjs', 'build-manifest'], cwd=directory)
+    elif (directory / 'app.asar.ready').is_file() and (directory / 'tests/verify-ready-asar.js').is_file():
+        refresh_localization_fixture(directory)
     marker.write_text(signature)
     return directory
 
