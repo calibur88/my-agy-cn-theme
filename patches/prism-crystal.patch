@@ -1437,14 +1437,14 @@
 +
 +/* The host paints an opaque shell over body. Paint the image on the foreground scene. */
 +html[data-ag-prism-wallpaper] body:not([data-has-browser-hole="true"]) :is(.agy-home, [data-testid="conversation-view"]) {
-+  background-image: linear-gradient(165deg, #f4f8ffb3, #f4f8ffc9), var(--ag-prism-wallpaper, none) !important;
++  background-image: linear-gradient(165deg, rgb(244 248 255 / 22%), rgb(244 248 255 / 32%)), var(--ag-prism-wallpaper, none) !important;
 +  background-position: center !important;
 +  background-size: cover !important;
 +  background-repeat: no-repeat !important;
 +}
 +
 +html[data-ag-prism-wallpaper][data-ag-theme-mode="dark"] body:not([data-has-browser-hole="true"]) :is(.agy-home, [data-testid="conversation-view"]) {
-+  background-image: linear-gradient(165deg, #0e0e11a8, #0e0e11c4), var(--ag-prism-wallpaper, none) !important;
++  background-image: linear-gradient(180deg, rgb(14 14 17 / 36%), rgb(14 14 17 / 55%) 55%, rgb(14 14 17 / 60%)), var(--ag-prism-wallpaper, none) !important;
 +}
 +
 +#ag-prism-opening {
