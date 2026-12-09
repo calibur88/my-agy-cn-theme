@@ -1,6 +1,6 @@
 --- a/core/daemon/cdp-bridge.mjs
 +++ b/core/daemon/cdp-bridge.mjs
-@@ -1335,6 +1335,7 @@
+@@ -1375,6 +1375,7 @@ export function createCdpManager({
                    }
                    const patchKeys = Object.keys(patch || {});
                    const isActivityPrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'activityView';
@@ -8,7 +8,7 @@
                    const isAppearancePrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'appearancePrefs';
                    for (const entry of attachedTargets.values()) {
                      if (!entry.hostConfirmed) continue;
-@@ -1346,7 +1347,7 @@
+@@ -1386,7 +1387,7 @@ export function createCdpManager({
                            expression: 'window.__ag_sync_prism_preferences?.(' + JSON.stringify(prefs) + ')'
                          });
                        }
@@ -19,7 +19,7 @@
                        }
 --- a/core/daemon/paths.mjs
 +++ b/core/daemon/paths.mjs
-@@ -281,6 +281,9 @@
+@@ -279,6 +279,9 @@ export function sanitizeConfigPatch(currentCfg, patch) {
      }
      base.activityView = nextAv;
    }
@@ -29,7 +29,7 @@
  
    return base;
  }
-@@ -305,6 +308,7 @@
+@@ -303,6 +306,7 @@ export function createBundleController({
      telemetryLayout: 'compact',
      telemetryCacheMode: 'session',
      activityView: normalizeActivityViewConfig({}),
@@ -37,7 +37,7 @@
      fonts: { mode: 'global', global: '', ui: '', chat: '', code: '' },
      contextLimit: 'auto',
      manualContextLimit: 0,
-@@ -370,6 +374,7 @@
+@@ -368,6 +372,7 @@ export function createBundleController({
        !safeMode && userCfg && userCfg.activityView && typeof userCfg.activityView === 'object'
      );
      const activityView = normalizeActivityViewConfig(activityViewConfigured ? userCfg.activityView : {});
@@ -45,7 +45,7 @@
      const fonts = normalizeFontsConfig(safeMode ? {} : userCfg.fonts);
  
      const rawContextLimit = userCfg.contextLimit;
-@@ -480,6 +485,7 @@
+@@ -478,6 +483,7 @@ export function createBundleController({
        telemetryCacheMode,
        activityView,
        activityViewConfigured,
@@ -53,7 +53,7 @@
        appearancePrefs,
        fonts,
        contextLimit,
-@@ -592,6 +598,7 @@
+@@ -590,6 +596,7 @@ export function createBundleController({
        telemetryCacheMode,
        activityView,
        activityViewConfigured,

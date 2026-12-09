@@ -10,7 +10,7 @@
      "View": "视图",
 --- a/src/dom-translator.js
 +++ b/src/dom-translator.js
-@@ -5464,6 +5464,10 @@
+@@ -6544,6 +6544,10 @@
  
    function isProtectedMarkdownElement(el) {
      if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
@@ -30,7 +30,7 @@
 +assert.equal(dictionary['Microphone open timed out'], '打开麦克风超时');
 --- a/tests/run-all-tests.js
 +++ b/tests/run-all-tests.js
-@@ -6,6 +6,7 @@
+@@ -6,6 +6,7 @@ const path = require('path');
  const { spawn } = require('child_process');
  
  const tests = [
@@ -40,7 +40,7 @@
    'ticket-03-workflow-safety.test.js',
 --- a/tests/ticket-58-chat-markdown-skip.test.js
 +++ b/tests/ticket-58-chat-markdown-skip.test.js
-@@ -360,4 +360,13 @@
+@@ -360,4 +360,13 @@ const mdCombinedP = createElement('p', {}, [createText('See '), mdCombinedSpan])
  markdownRootInChat.appendChild(mdCombinedP);
  assert.equal(tryCombinedSentenceTranslation(mdCombinedP), false, 'Markdown 正文内的元素直接调用 tryCombinedSentenceTranslation 必须跳过');
  

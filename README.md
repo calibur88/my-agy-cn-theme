@@ -15,7 +15,7 @@ Antigravity 的个人独立下游：Codex 外观、插件增强与客户端中�
 - 两套主题共用「主题壁纸」和「项目列表折叠」，分别保存「界面特效」。折叠作用于原生项目栏，打开活动视图时原生项目栏会隐藏。黑曜深色可使用雨夜窗棂和银灰反光，日光水晶可使用冰晶壁纸和浅色折光。Windows 上按 `Ctrl+Alt+Shift+U` 打开画廊，按 `Ctrl+Alt+Z` 进入禅意模式。右上角「退出禅意模式」和 `Esc` 均可退出。
 - 输入预测模块与对应设置项已移除，避免生成预测会话。
 - 侧栏活动视图和本地用量分析随插件提供，默认关闭。启用活动视图后，手动打开或关闭的状态会在下次启动时恢复。两项功能使用同一个「插件汉化」开关。
-- 目前目标客户端 **2.38.0**，本体汉化从匹配的官方原版归档构建。
+- 目前目标客户端 **2.39.0**，本体汉化从匹配的官方原版归档构建。
 
 ## 使用
 
@@ -51,7 +51,7 @@ python scripts/manage.py clean
 
 ```powershell
 python scripts/manage.py snapshot
-python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-93c729c25f78.zip"
+python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-92edef61542c.zip"
 ```
 
 将 `./example-backups/` 换成实际存放快照的目录。指定本地 ZIP 后使用离线模式，同时恢复主题和汉化时可重复传入 `--upstream-zip`。附件、壁纸和离线构建说明见 [源码快照与离线恢复](docs/source-snapshots.md)。
