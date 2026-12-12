@@ -8,6 +8,7 @@ from unittest import mock
 import zipfile
 
 import manage
+from release import is_tool_file
 from upstream import KINDS, local_archives
 
 
@@ -20,27 +21,48 @@ def file_hashes(directory):
 def verify(output):
     output=Path(output).resolve()
     manifest=json.loads((output/'release-manifest.json').read_text(encoding='utf-8'))
+    bundle = output/('downstream-patched-'+manifest['downstreamCommit'][:12]+'.zip')
+    snapshots = [output/('upstream-source-'+manage.LOCK[k]['commit'][:12]+'.zip') for k in KINDS]
+    if sorted(item['name'] for item in manifest['assets']) != sorted(p.name for p in [*snapshots, bundle]):
+        raise ValueError('Release ZIP list differs from the locked inputs')
+    if manifest['upstreams'] != {k:manage.LOCK[k] for k in (*KINDS,'appearance')}:
+        raise ValueError('Release upstreams differ from the lock')
+    sums = ''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n'
+                   for p in [*snapshots, bundle, output/'release-manifest.json'])
+    if (output/'SHA256SUMS').read_text(encoding='utf-8') != sums:
+        raise ValueError('SHA256SUMS differs from the release files')
     for asset in manifest['assets']:
         path=output/asset['name']
-        if path.parent!=output or hashlib.sha256(path.read_bytes()).hexdigest()!=asset['sha256']:
+        if path.stat().st_size!=asset['bytes'] or hashlib.sha256(path.read_bytes()).hexdigest()!=asset['sha256']:
             raise ValueError('Release asset checksum differs: '+asset['name'])
         with zipfile.ZipFile(path) as archive:
             if any('.git' in Path(name).parts for name in archive.namelist()):
                 raise ValueError('Git cache found in release ZIP')
-            if asset['name'].startswith('downstream-patched-'):
-                for name in archive.namelist():
-                    parts=Path(name).parts
-                    if '/patched/localization/' in name and ('extracted' in parts or 'release-assets' in parts
-                            or any(part.lower().startswith('app.asar') for part in parts)):
-                        raise ValueError('Old upstream client payload found in tool bundle: '+name)
-    archives=local_archives([output/('upstream-source-'+manage.LOCK[k]['commit'][:12]+'.zip') for k in KINDS],KINDS,manage.LOCK)
-    expected={kind:file_hashes(manage.prepare(kind)) for kind in KINDS}
+    archives=local_archives(snapshots,KINDS,manage.LOCK)
+    manage.WORK.mkdir(exist_ok=True)
+    baseline = {kind:file_hashes(manage.WORK/kind) for kind in KINDS
+                if (manage.WORK/kind/'.downstream-ready').is_file()}
     with tempfile.TemporaryDirectory(prefix='offline-restore-',dir=manage.WORK) as temporary:
-        with mock.patch.object(manage,'WORK',Path(temporary)), mock.patch('urllib.request.urlretrieve',side_effect=AssertionError('Offline restore attempted a download')):
-            for kind in KINDS:
-                restored=manage.prepare(kind,archives)
-                if file_hashes(restored)!=expected[kind]:
+        work = Path(temporary)
+        source = work/'appearance-source'
+        source.mkdir()
+        with zipfile.ZipFile(bundle) as archive:
+            for name in manage.LOCK['appearance']['files']:
+                (source/name).write_bytes(archive.read(f'{bundle.stem}/appearance-source/{name}'))
+        with mock.patch.object(manage,'WORK',work), mock.patch('urllib.request.urlopen',side_effect=AssertionError('Offline restore attempted a download')):
+            restored = {kind: manage.prepare(kind, archives) for kind in KINDS}
+            for kind, files in baseline.items():
+                if file_hashes(restored[kind]) != files:
                     raise ValueError('Offline patched tree differs: '+kind)
+            restored['theme'] = manage.stage_theme(restored['theme'], work/'stage')
+            with zipfile.ZipFile(bundle) as archive:
+                for kind, directory in restored.items():
+                    prefix=f'{bundle.stem}/patched/{kind}/'
+                    packaged={n[len(prefix):]:hashlib.sha256(archive.read(n)).hexdigest()
+                              for n in archive.namelist() if n.startswith(prefix)}
+                    expected={n:h for n,h in file_hashes(directory).items() if is_tool_file(kind,Path(n))}
+                    if packaged != expected:
+                        raise ValueError('Offline files differ from bundled tools: '+kind)
     print('Verified all ZIP checksums, no .git caches, and exact offline reconstruction of both patched upstreams.')
 
 

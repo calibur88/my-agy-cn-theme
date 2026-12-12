@@ -1,5 +1,7 @@
 # 黑曜深色、日光水晶与活动视图验证
 
+> 此页记录 v0.9.0 及更早版本的双主题方案。v0.10.0 起请参阅[八套主题与用量分析验证](appearance-suite-validation.md)。
+
 验证环境为 Windows 上的 Antigravity 2.38.0 和 Codex 主题插件 1.5.3。
 
 ## 界面与素材

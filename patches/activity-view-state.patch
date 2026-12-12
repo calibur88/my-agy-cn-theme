@@ -9,7 +9,7 @@
                    for (const entry of attachedTargets.values()) {
                      if (!entry.hostConfirmed) continue;
 @@ -1415,7 +1416,7 @@ export function createCdpManager({
-                           expression: 'window.__ag_sync_prism_preferences?.(' + JSON.stringify(prefs) + ')'
+                           expression: 'window.__ag_sync_suite_preferences?.(' + JSON.stringify(prefs) + ')'
                          });
                        }
 -                      if (!isActivityPrefsOnly && !isAppearancePrefsOnly) {
@@ -60,7 +60,7 @@
 +      activityViewOpen,
        fonts,
        cssText: baseCss,
-       appearanceStyles,
+       appearancePrefs,
 --- a/core/runtime/65-activity-view.js
 +++ b/core/runtime/65-activity-view.js
 @@ -546,6 +546,7 @@

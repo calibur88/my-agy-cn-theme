@@ -1,40 +1,6 @@
 --- a/core/daemon/cdp-bridge.mjs
 +++ b/core/daemon/cdp-bridge.mjs
-@@ -929,6 +929,7 @@ export function createCdpManager({
-           if (!isSwarmIframe) {
-             await send('Target.setDiscoverTargets', { discover: true }).catch(() => {});
-             await send('Runtime.addBinding', { name: '__agRequestMetrics' });
-+            if (!isSwarmIframe) await send('Runtime.addBinding', { name: '__agRequestCrystalWallpaper' });
-             await send('Runtime.addBinding', { name: '__agSyncHostThemeMode' });
-             await send('Runtime.addBinding', { name: '__agRequestPromptSuggestion' });
-             await send('Runtime.addBinding', { name: '__agRequestActivityPreviews' });
-@@ -966,6 +967,25 @@ export function createCdpManager({
-               cb(msg);
-               return;
-             }
-+            if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__agRequestCrystalWallpaper') {
-+              if (isSwarmIframe || !hostConfirmed || !bundleCtrl.getState().activeConfig.enabled) return;
-+              const key = msg.params.payload;
-+              if (key !== 'prism-crystal' && key !== 'rainy-glass') return;
-+              void (async () => {
-+                let image = '';
-+                try {
-+                  const wallpaper = path.join(ROOT_DIR, 'core', 'assets', key + '.jpg');
-+                  const file = await fs.promises.readFile(wallpaper);
-+                  image = 'data:image/jpeg;base64,' + file.toString('base64');
-+                } catch {}
-+                try {
-+                  await send('Runtime.evaluate', {
-+                    expression: 'window.__ag_on_crystal_wallpaper?.(' + JSON.stringify(key) + ', ' + JSON.stringify(image) + ')'
-+                  });
-+                } catch {}
-+              })();
-+              return;
-+            }
-             if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__agRequestMetrics') {
-               const nextIds = parseCascadeIdList(msg.params.payload);
-               activeCascadeIds = nextIds;
-@@ -1384,11 +1404,18 @@ export function createCdpManager({
+@@ -1384,11 +1384,18 @@
                    }
                    const patchKeys = Object.keys(patch || {});
                    const isActivityPrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'activityView';
@@ -47,7 +13,7 @@
 +                      if (isAppearancePrefsOnly && entry.ws !== ws) {
 +                        const prefs = bundleCtrl.getState().activeConfig.appearancePrefs;
 +                        await entry.send('Runtime.evaluate', {
-+                          expression: 'window.__ag_sync_prism_preferences?.(' + JSON.stringify(prefs) + ')'
++                          expression: 'window.__ag_sync_suite_preferences?.(' + JSON.stringify(prefs) + ')'
 +                        });
 +                      }
 +                      if (!isActivityPrefsOnly && !isAppearancePrefsOnly) {
@@ -56,14 +22,22 @@
                        }
 --- a/core/daemon/paths.mjs
 +++ b/core/daemon/paths.mjs
-@@ -203,6 +203,17 @@ export function normalizeActivityViewConfig(raw) {
+@@ -1,6 +1,7 @@
+ /**
+  * core/daemon/paths.mjs — Cross-Platform Channel Discovery & Dynamic Bundle Builder
+  */
++import { suiteIds } from './suite-ids.mjs';
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import os from 'node:os';
+@@ -203,6 +204,17 @@
    };
  }
  
 +function normalizeAppearancePrefs(raw, fallback = {}) {
-+  const appearance = ['follow-host', 'dark', 'light', 'native'].includes(raw?.appearance)
-+    ? raw.appearance : fallback.appearance || 'follow-host';
-+  const options = { wallpaper: false, darkEffects: false, lightEffects: false, projects: true };
++  const id = raw?.appearance === 'dark' ? 'midnight' : raw?.appearance === 'light' ? 'frosted-ceramic' : raw?.appearance;
++  const appearance = ['follow-host', 'native', ...suiteIds].includes(id) ? id : fallback.appearance || 'follow-host';
++  const options = { wallpaper: true, darkEffects: true, lightEffects: true, projects: true };
 +  for (const key of Object.keys(options)) {
 +    if (typeof fallback.options?.[key] === 'boolean') options[key] = fallback.options[key];
 +    if (typeof raw?.options?.[key] === 'boolean') options[key] = raw.options[key];
@@ -74,17 +48,17 @@
  export function sanitizeConfigPatch(currentCfg, patch) {
    const base = currentCfg && typeof currentCfg === 'object' ? JSON.parse(JSON.stringify(currentCfg)) : {};
    if (!patch || typeof patch !== 'object') return base;
-@@ -223,6 +234,9 @@ export function sanitizeConfigPatch(currentCfg, patch) {
+@@ -222,6 +234,9 @@
+   }
    if (patch.telemetryCacheMode === 'session' || patch.telemetryCacheMode === 'step') {
      base.telemetryCacheMode = patch.telemetryCacheMode;
-   }
++  }
 +  if (patch.appearancePrefs && typeof patch.appearancePrefs === 'object') {
 +    base.appearancePrefs = normalizeAppearancePrefs(patch.appearancePrefs, normalizeAppearancePrefs(base.appearancePrefs));
-+  }
+   }
    if (patch.fonts && typeof patch.fonts === 'object') {
      const prev = normalizeFontsConfig(base.fonts);
-     const next = { ...prev };
-@@ -349,6 +363,7 @@ export function createBundleController({
+@@ -349,6 +364,7 @@
      const preset = presetRaw === 'codex-dark' || presetRaw === 'onyx-dark' ? 'codex-dark' : 'codex-pure-white';
      const telemetryLayout = userCfg.telemetryLayout === 'detailed' ? 'detailed' : 'compact';
      const telemetryCacheMode = userCfg.telemetryCacheMode === 'step' ? 'step' : 'session';
@@ -92,7 +66,7 @@
      const activityViewConfigured = Boolean(
        !safeMode && userCfg && userCfg.activityView && typeof userCfg.activityView === 'object'
      );
-@@ -463,6 +478,7 @@ export function createBundleController({
+@@ -463,6 +479,7 @@
        telemetryCacheMode,
        activityView,
        activityViewConfigured,
@@ -100,62 +74,72 @@
        fonts,
        contextLimit,
        manualContextLimit,
-@@ -488,9 +504,18 @@ export function createBundleController({
+@@ -481,6 +498,7 @@
+       base: path.basename(filePath),
+       text: readTextSafe(filePath, '')
+     }));
++    const suiteAvailable = enabled && !safeMode && modules.theme !== false;
+     const activeStyleEntries = allStyleEntries.filter(({ base }) => {
+       if (base === '30-telemetry.css') return Boolean(modules.metrics);
+       if (base === '35-quota.css') return Boolean(modules.quota || modules.quotaSidebar);
+@@ -488,6 +506,8 @@
        if (base === '40-prompt-suggestions.css') return Boolean(modules.promptSuggestions);
        if (base === '42-usage-analytics.css') return Boolean(modules.usageAnalytics);
        if (base === '45-settings-ui.css') return Boolean(enabled);
-+      if (base === '49-prism-crystal.css') return enabled && !safeMode && modules.theme !== false;
++      if (base === '49-appearance.css') return suiteAvailable;
++      if (['00-base.css', '10-light-codex.css', '20-dark-codex.css'].includes(base)) return safeMode && modules.theme !== false;
        return modules.theme !== false;
      });
--    const baseCss = activeStyleEntries.map((entry) => entry.text).join('\n\n');
-+    const appearanceFiles = new Map([['00-base.css', 'base'], ['10-light-codex.css', 'light'], ['20-dark-codex.css', 'dark']]);
-+    const appearanceStyles = {};
-+    const baseStyles = [];
-+    for (const { base, text } of activeStyleEntries) {
-+      const slot = appearanceFiles.get(base);
-+      if (slot) appearanceStyles[slot] = text;
-+      else baseStyles.push(text);
-+    }
-+    const baseCss = baseStyles.join('\n\n');
-     const customCss = !safeMode && modules.customCss ? readTextSafe(path.join(effectiveUserDir, 'custom.css'), '') : '';
-     const rawI18nText = readTextSafe(path.join(CORE_DIR, 'i18n.json'), '');
-     let baseDict = {};
-@@ -528,6 +553,7 @@ export function createBundleController({
-       .update(cachedCoreHash)
-       .update(runtimeTemplate)
-       .update(baseCss)
-+      .update(JSON.stringify(appearanceStyles))
-       .update(customCss)
-       .update(JSON.stringify(mergedDict))
-       .update(customJs)
-@@ -566,6 +592,9 @@ export function createBundleController({
+     const baseCss = activeStyleEntries.map((entry) => entry.text).join('\n\n');
+@@ -505,7 +525,9 @@
+       modules.i18n && !safeMode ? readJsonSafe(path.join(effectiveUserDir, 'i18n.override.json'), {}) : {};
+     const mergedDict = modules.i18n ? Object.assign({}, baseDict, normalizeOverrideDict(rawOverrideDict)) : {};
+     const customJs = !safeMode && modules.customJs ? readTextSafe(path.join(effectiveUserDir, 'custom.js'), '') : '';
+-    const runtimeTemplate = runtimeFiles.map((f) => readTextSafe(f, '')).join('\n');
++    const runtimeTemplate = runtimeFiles
++      .filter((file) => suiteAvailable || !['19-suite.js', '80-appearance.js'].includes(path.basename(file)))
++      .map((f) => readTextSafe(f, '')).join('\n');
+ 
+     const manifestText = readTextSafe(manifestPath, '');
+     const coreHasher = crypto.createHash('sha256').update(BASE_VERSION);
+@@ -566,6 +588,8 @@
        activityViewConfigured,
        fonts,
        cssText: baseCss,
-+      appearanceStyles,
 +      appearancePrefs,
-+      crystalAvailable: !safeMode,
++      suiteAvailable,
        customCss,
        themeVars,
        i18nDict: mergedDict,
 --- a/core/runtime/00-head.js
 +++ b/core/runtime/00-head.js
-@@ -18,6 +18,41 @@
+@@ -18,6 +18,52 @@
    const BUNDLE_BOOT_SEQ = (window.__ag_bundle_boot_seq = (Number(window.__ag_bundle_boot_seq) || 0) + 1);
    const ENABLED = boot.enabled !== false;
    const CSS_TEXT = boot.cssText || '';
 +  const APPEARANCE_KEY = 'ag-downstream-appearance';
-+  const APPEARANCE_OPTIONS = new Set(['follow-host', 'dark', 'light', 'native']);
-+  const crystalAvailable = boot.crystalAvailable === true && boot.modules?.theme !== false;
-+  const canSwitchAppearance = crystalAvailable && !IS_SWARM_PLUGIN_FRAME;
++  const suiteThemes = typeof getSuiteCatalog === 'function' ? getSuiteCatalog() : {};
++  const APPEARANCE_OPTIONS = new Set(['follow-host', 'native', ...Object.keys(suiteThemes)]);
++  const preferenceKey = 'ag-suite-options';
++  const options = { wallpaper: true, darkEffects: true, lightEffects: true, projects: true };
++  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
++  const suiteAvailable = boot.suiteAvailable === true && boot.modules?.theme !== false;
++  const canSwitchAppearance = suiteAvailable && !IS_SWARM_PLUGIN_FRAME;
 +  const systemDarkAppearance = window.matchMedia?.('(prefers-color-scheme: dark)');
-+  let appearance = 'codex';
++  let appearance = suiteAvailable ? 'follow-host' : 'codex';
 +  let activeAppearance;
-+  if (crystalAvailable) {
++  if (suiteAvailable) {
 +    try {
 +      const saved = boot.appearancePrefs?.appearance ?? (canSwitchAppearance ? localStorage.getItem(APPEARANCE_KEY) : null);
 +      appearance = APPEARANCE_OPTIONS.has(saved) ? saved : 'follow-host';
++      readAppearanceOptions(boot.appearancePrefs?.options ?? (canSwitchAppearance && JSON.parse(localStorage.getItem(preferenceKey))));
 +    } catch {}
++  }
++
++  function readAppearanceOptions(saved) {
++    for (const key of Object.keys(options)) {
++      if (typeof saved?.[key] === 'boolean') options[key] = saved[key];
++    }
 +  }
 +
 +  function isAntigravityDark() {
@@ -176,50 +160,52 @@
 +  }
 +
 +  function resolveActiveAppearance(hostDark) {
-+    if (appearance === 'codex' || appearance === 'native') return appearance;
-+    return appearance === 'dark' || (appearance === 'follow-host' && hostDark) ? 'obsidian' : 'crystal';
++    if (appearance !== 'follow-host') return appearance;
++    return hostDark ? 'midnight' : 'frosted-ceramic';
 +  }
    const CUSTOM_CSS_TEXT = boot.customCss || '';
    const THEME_VARS = boot.themeVars && typeof boot.themeVars === 'object' ? boot.themeVars : {};
    const USER_FONTS = boot.fonts && typeof boot.fonts === 'object' ? boot.fonts : {};
-@@ -384,7 +419,7 @@
+@@ -384,7 +430,7 @@
      window.__ag_activity_open = false;
      window.__ag_body_ready = false;
      applyThemeVars({});
 -    for (const attr of ['data-ag-preset', 'data-ag-theme-mode', 'data-ag-page-type', 'data-ag-os', 'data-ag-custom-font-size', 'data-ag-activity-open']) {
-+    for (const attr of ['data-ag-preset', 'data-ag-theme-mode', 'data-ag-page-type', 'data-ag-os', 'data-ag-custom-font-size', 'data-ag-activity-open', 'data-ag-prism-crystal', 'data-ag-prism-palette', 'data-ag-prism-zen']) {
++    for (const attr of ['data-ag-preset', 'data-ag-theme-mode', 'data-ag-page-type', 'data-ag-os', 'data-ag-custom-font-size', 'data-ag-activity-open', 'data-agy-suite-theme', 'data-ag-wallpaper-off', 'data-ag-suite-zen']) {
        document.documentElement.removeAttribute(attr);
      }
      restoreAllTranslations(document.body);
-@@ -399,10 +434,24 @@
+@@ -399,10 +445,25 @@
      style.id = 'ag-codex-theme';
      if (headTarget) headTarget.appendChild(style);
    }
 -  const nextCssText = CSS_TEXT || '/* antigravity-codex-theme active */';
 -  if (style && style.textContent !== nextCssText) {
 -    style.textContent = nextCssText;
+-  }
++  let activeEffects;
 +  function applyAppearanceStyles(nextAppearance) {
-+    if (nextAppearance === activeAppearance) return false;
++    const root = document.documentElement;
++    const theme = suiteThemes[nextAppearance];
++    const effects = Boolean(theme && options[theme.mode + 'Effects'] && !reducedMotion?.matches);
++    if (theme) root.setAttribute('data-agy-suite-theme', nextAppearance);
++    else root.removeAttribute('data-agy-suite-theme');
++    if (theme && !options.wallpaper) root.setAttribute('data-ag-wallpaper-off', '');
++    else root.removeAttribute('data-ag-wallpaper-off');
++    if (nextAppearance === activeAppearance && activeEffects === effects) return false;
 +    activeAppearance = nextAppearance;
-+    const { base, light, dark } = boot.appearanceStyles || {};
-+    const themeCss = nextAppearance === 'native' ? [] : [base, light];
-+    if (nextAppearance === 'codex' || nextAppearance === 'obsidian') themeCss.push(dark);
++    activeEffects = effects;
++    const themeCss = theme ? [theme.css, effects && theme.effects] : [];
 +    const nextCssText = [...themeCss, CSS_TEXT].filter(Boolean).join('\n\n') || '/* antigravity-codex-theme active */';
 +    if (style.textContent !== nextCssText) style.textContent = nextCssText;
-+    const root = document.documentElement;
-+    if (nextAppearance === 'obsidian' || nextAppearance === 'crystal') {
-+      root.setAttribute('data-ag-prism-palette', nextAppearance);
-+    } else root.removeAttribute('data-ag-prism-palette');
-+    if (nextAppearance === 'crystal') root.setAttribute('data-ag-prism-crystal', '');
-+    else root.removeAttribute('data-ag-prism-crystal');
 +    applyThemeVars(nextAppearance === 'codex' && MODULES.theme !== false ? THEME_VARS : {});
 +    return true;
-   }
++  }
 +  applyAppearanceStyles(resolveActiveAppearance(isAntigravityDark()));
  
    const detectedOs =
      boot.platform || (/Win/i.test(navigator.platform || '') ? 'win32' : /Mac/i.test(navigator.platform || '') ? 'darwin' : 'linux');
-@@ -410,10 +459,7 @@
+@@ -410,10 +471,7 @@
    if (IS_SWARM_PLUGIN_FRAME) {
      document.documentElement.setAttribute('data-ag-page-type', 'plugin');
    }
@@ -279,10 +265,10 @@
 +      const hostDark = isAntigravityDark();
 +      const selected = resolveActiveAppearance(hostDark);
 +      const appearanceChanged = applyAppearanceStyles(selected);
-+      const isDark = selected === 'obsidian' || (selected !== 'crystal' && hostDark);
++      const isDark = suiteThemes[selected] ? suiteThemes[selected].mode === 'dark' : hostDark;
        const targetMode = isDark ? 'dark' : 'light';
 -      const targetPreset = isDark ? PRESETS.CODEX_DARK : PRESETS.CODEX_PURE_WHITE;
-+      const targetPreset = selected === 'native' ? null : isDark ? PRESETS.CODEX_DARK : PRESETS.CODEX_PURE_WHITE;
++      const targetPreset = selected !== 'codex' ? null : isDark ? PRESETS.CODEX_DARK : PRESETS.CODEX_PURE_WHITE;
  
        const prevPreset = document.documentElement.getAttribute('data-ag-preset');
        if (prevPreset !== targetPreset) {
@@ -304,17 +290,18 @@
      } catch (e) {}
    }
  
-@@ -105,8 +72,17 @@
+@@ -105,8 +72,18 @@
      syncThemePreset();
    };
  
-+  if (IS_SWARM_PLUGIN_FRAME && crystalAvailable) {
-+    window.__ag_sync_prism_preferences = (prefs) => {
++  if (IS_SWARM_PLUGIN_FRAME && suiteAvailable) {
++    window.__ag_sync_suite_preferences = (prefs) => {
 +      if (!APPEARANCE_OPTIONS.has(prefs?.appearance)) return;
++      readAppearanceOptions(prefs.options);
 +      appearance = prefs.appearance;
 +      syncThemePreset();
 +    };
-+    window.__ag_cleanup_fns.push(() => { delete window.__ag_sync_prism_preferences; });
++    window.__ag_cleanup_fns.push(() => { delete window.__ag_sync_suite_preferences; });
 +  }
 +
    if (MODULES.theme !== false) {
@@ -323,7 +310,7 @@
        window.__ag_last_boot_preset = DEFAULT_PRESET;
        try {
          Storage.prototype.setItem.call(localStorage, 'theme-color-flavor', DEFAULT_PRESET);
-@@ -151,11 +127,21 @@
+@@ -151,11 +128,23 @@
            }
          });
          if (document.body) modeObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -334,35 +321,40 @@
      }
    }
  
-+  if (crystalAvailable) {
++  if (suiteAvailable) {
 +    const syncHostMode = () => syncThemePreset();
 +    systemDarkAppearance?.addEventListener?.('change', syncHostMode);
++    reducedMotion?.addEventListener?.('change', syncHostMode);
 +    window.addEventListener('storage', syncHostMode);
 +    window.__ag_cleanup_fns.push(() => {
 +      systemDarkAppearance?.removeEventListener?.('change', syncHostMode);
++      reducedMotion?.removeEventListener?.('change', syncHostMode);
 +      window.removeEventListener('storage', syncHostMode);
 +    });
 +  }
 +
    syncThemePreset();
    window.__ag_patch_version = PATCH_VERSION;
+--- a/core/runtime/90-tail.js
++++ b/core/runtime/90-tail.js
+@@ -80,6 +80,7 @@
+       mountCodexSettingsUi();
+     }
+     if (typeof mountUsageAnalytics === 'function') mountUsageAnalytics();
++    if (typeof mountSuiteWorkbench === 'function') mountSuiteWorkbench();
+     ensureStylesAtEndOfHead();
+   }
+ 
 --- /dev/null
-+++ b/core/runtime/80-prism-crystal.js
-@@ -0,0 +1,389 @@
-+/**
-+ * Part 80: Prism Crystal appearance and optional workbench controls.
-+ * Based on the Prism Crystal palette from onlyGuo/antigravity-language (MIT).
-+ */
-+  function mountCrystalWorkbench() {
++++ b/core/runtime/80-appearance.js
+@@ -0,0 +1,284 @@
++  // One gallery for the visual suite, hosted by the existing plugin.
++  function mountSuiteWorkbench() {
 +    if (!canSwitchAppearance || !document.body) return;
 +
 +    const root = document.documentElement;
-+    const preferenceKey = 'ag-prism-crystal-options';
-+    const startupSnowEnabled = false;
 +    const settingsSelector = '[data-testid="settings-button"]';
 +    const projectSelector = '[data-testid="project-header"]';
-+    const canvasSelector = '.agy-home, [data-testid="conversation-view"]';
-+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
 +    const events = new AbortController();
 +    const listen = { signal: events.signal };
 +    const zh = MODULES.pluginUiChinese || /^zh\b/i.test(document.documentElement.lang);
@@ -378,7 +370,7 @@
 +    launcher.id = 'ag-appearance-button';
 +    launcher.setAttribute('aria-haspopup', 'dialog');
 +    const exitZen = makeButton(label('Exit focus mode', '退出禅意模式'));
-+    exitZen.id = 'ag-prism-zen-exit';
++    exitZen.id = 'ag-suite-zen-exit';
 +    exitZen.title = label('Escape or ', 'Esc 或 ') + (boot.platform === 'darwin' ? '⌘⌥Z' : 'Ctrl+Alt+Z');
 +
 +    let dialog;
@@ -386,119 +378,28 @@
 +    let zen = false;
 +    let projectsInitialized = false;
 +    let scheduled = 0;
-+    const wallpapers = new Map();
-+    let effects;
-+    let opening;
-+    let openingCleanup;
-+    const options = { wallpaper: false, darkEffects: false, lightEffects: false, projects: true };
-+    try {
-+      const saved = boot.appearancePrefs?.options ?? JSON.parse(localStorage.getItem(preferenceKey));
-+      for (const key of Object.keys(options)) {
-+        if (typeof saved?.[key] === 'boolean') options[key] = saved[key];
-+      }
-+    } catch {}
-+
-+    function appearanceMode() {
-+      if (activeAppearance === 'obsidian') return 'dark';
-+      if (activeAppearance === 'crystal') return 'light';
-+      return '';
-+    }
-+
++    let silk;
++    const appearanceMode = () => suiteThemes[activeAppearance]?.mode || '';
 +    const hasPalette = () => Boolean(appearanceMode());
-+    const effectMode = () => {
-+      const mode = appearanceMode();
-+      return options[`${mode}Effects`] && !media.matches && !document.hidden ? mode : '';
-+    };
 +    const shortcutPrefix = boot.platform === 'darwin' ? '⌘⌥' : 'Ctrl+Alt+';
 +
-+    function applyWallpaper() {
-+      const mode = appearanceMode();
-+      const key = mode === 'dark' ? 'rainy-glass' : mode === 'light' ? 'prism-crystal' : '';
-+      const wallpaper = options.wallpaper && wallpapers.get(key);
-+      if (wallpaper) {
-+        root.setAttribute('data-ag-prism-wallpaper', '');
-+        root.style.setProperty('--ag-prism-wallpaper', 'url("' + wallpaper + '")');
-+      } else {
-+        root.removeAttribute('data-ag-prism-wallpaper');
-+        root.style.removeProperty('--ag-prism-wallpaper');
-+        if (key && options.wallpaper && !wallpapers.has(key) && typeof window.__agRequestCrystalWallpaper === 'function') {
-+          wallpapers.set(key, '');
-+          window.__agRequestCrystalWallpaper(key);
-+        }
-+      }
-+    }
-+
-+    window.__ag_on_crystal_wallpaper = (key, image) => {
-+      if (!wallpapers.has(key)) return;
-+      if (typeof image === 'string' && image.startsWith('data:image/jpeg;base64,')) wallpapers.set(key, image);
-+      applyWallpaper();
-+    };
-+
-+    function snowLayer(id, count) {
-+      const layer = document.createElement('div');
-+      layer.id = id;
-+      layer.setAttribute('aria-hidden', 'true');
-+      for (let i = 0; i < count; i++) {
-+        const flake = document.createElement('i');
-+        flake.style.setProperty('--x', (3 + (i * 37) % 94) + '%');
-+        flake.style.setProperty('--y', ((i * 23) % 84) + '%');
-+        flake.style.setProperty('--delay', ((i % 6) * 45) + 'ms');
-+        flake.style.setProperty('--size', (2 + i % 4) + 'px');
-+        layer.append(flake);
-+      }
-+      return layer;
++    function stopSilk() {
++      silk?.destroy();
++      silk = null;
 +    }
 +
 +    function syncEffects() {
-+      const mode = effectMode();
-+      const canvas = mode ? document.querySelector(canvasSelector) : null;
-+      if (!canvas) {
-+        effects?.remove();
-+        effects = null;
-+      } else {
-+        if (!effects) {
-+          effects = document.createElement('div');
-+          effects.id = 'ag-prism-effects';
-+          effects.setAttribute('aria-hidden', 'true');
-+        }
-+        effects.dataset.mode = mode;
-+        if (effects.parentElement !== canvas) {
-+          effects.toggleAttribute('data-needs-position', getComputedStyle(canvas).position === 'static');
-+          canvas.append(effects);
++      if (activeAppearance !== 'midnight' || !options.wallpaper || !activeEffects) {
++        stopSilk();
++      } else if (!silk) {
++        try {
++          silk = createSilkWavesEngine({ opacity: 0.44, speed: 0.28, fade: 2,
++            interactive: true, cursorSize: 55, cursorStrength: 0.62 });
++        } catch (error) {
++          document.getElementById('agy-silk-waves-canvas')?.remove();
++          console.warn('Silk animation unavailable', error);
 +        }
 +      }
-+      if (opening && (media.matches || document.hidden || appearance === 'native')) {
-+        opening.remove();
-+        opening = null;
-+      }
-+    }
-+
-+    function playStartupSnow() {
-+      if (!startupSnowEnabled || window.__ag_prism_startup_checked || document.hidden) return;
-+      window.__ag_prism_startup_checked = true;
-+      if (BUNDLE_BOOT_SEQ !== 1) return;
-+      const navigation = performance.getEntriesByType('navigation')[0];
-+      const readyAt = navigation?.domContentLoadedEventEnd || performance.now();
-+      if (media.matches ||
-+          !hasPalette() ||
-+          navigation?.type !== 'navigate' || performance.now() - readyAt > 1600) return;
-+      try {
-+        if (sessionStorage.getItem('ag-prism-opening-shown')) return;
-+        sessionStorage.setItem('ag-prism-opening-shown', '1');
-+      } catch {}
-+      const layer = snowLayer('ag-prism-opening', 16);
-+      const finish = () => {
-+        clearTimeout(openingCleanup);
-+        layer.remove();
-+        if (opening === layer) opening = null;
-+      };
-+      layer.addEventListener('animationend', (event) => {
-+        if (event.target === layer) finish();
-+      });
-+      opening = layer;
-+      document.body.append(layer);
-+      openingCleanup = setTimeout(finish, 900);
-+      performance.mark('ag-prism-opening-start');
 +    }
 +
 +    function projectHeaders() {
@@ -530,7 +431,7 @@
 +    function setZen(value) {
 +      const wasZen = zen;
 +      zen = hasPalette() && value;
-+      root.toggleAttribute('data-ag-prism-zen', zen);
++      root.toggleAttribute('data-ag-suite-zen', zen);
 +      if (zen && !exitZen.isConnected) {
 +        document.body.append(exitZen);
 +      } else if (wasZen && !zen) {
@@ -544,7 +445,7 @@
 +
 +    function applyWorkbenchAppearance() {
 +      if (!hasPalette()) setZen(false);
-+      applyWallpaper();
++      syncEffects();
 +      refreshWorkbench();
 +      refreshGallery?.();
 +    }
@@ -567,14 +468,12 @@
 +      if (activeAppearance === previous) applyWorkbenchAppearance();
 +    }
 +
-+    window.__ag_sync_prism_preferences = (prefs) => {
++    window.__ag_sync_suite_preferences = (prefs) => {
 +      if (!prefs) return;
 +      if (typeof prefs.options?.projects === 'boolean' && options.projects !== prefs.options.projects) {
 +        projectsInitialized = false;
 +      }
-+      for (const key of Object.keys(options)) {
-+        if (typeof prefs.options?.[key] === 'boolean') options[key] = prefs.options[key];
-+      }
++      readAppearanceOptions(prefs.options);
 +      setAppearance(prefs.appearance, false);
 +    };
 +
@@ -600,12 +499,18 @@
 +      const inputsByKey = new Map();
 +      for (const [id, text] of [
 +        ['follow-host', label('Follow Antigravity', '跟随 Antigravity')],
-+        ['dark', label('Obsidian Dark', '黑曜深色')],
-+        ['light', label('Daylight Crystal', '日光水晶')],
++        ...Object.entries(suiteThemes).map(([id, theme]) => [id, zh ? theme.name : id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')]),
 +        ['native', label('Antigravity Original', 'Antigravity 原版')]
 +      ]) {
 +        const button = makeButton(text);
 +        button.dataset.appearance = id;
++        const palette = suiteThemes[id];
++        if (palette) {
++          const swatch = document.createElement('span');
++          swatch.className = 'ag-theme-swatch';
++          swatch.style.background = 'linear-gradient(115deg,' + palette.swatches.join(',') + ')';
++          button.prepend(swatch);
++        }
 +        choicesById.set(id, button);
 +        choices.append(button);
 +        button.addEventListener('click', () => setAppearance(id));
@@ -619,7 +524,7 @@
 +        const row = document.createElement('label');
 +        const input = document.createElement('input');
 +        input.type = 'checkbox';
-+        input.dataset.prismOption = key;
++        input.dataset.appearanceOption = key;
 +        inputsByKey.set(key, input);
 +        input.addEventListener('change', () => {
 +          const option = key === 'effects' ? `${appearanceMode()}Effects` : key;
@@ -632,7 +537,7 @@
 +        settings.append(row);
 +      }
 +      const zenButton = makeButton('');
-+      zenButton.id = 'ag-prism-zen-toggle';
++      zenButton.id = 'ag-suite-zen-toggle';
 +      zenButton.addEventListener('click', () => {
 +        setZen(!zen);
 +        dialog.close();
@@ -642,7 +547,7 @@
 +        const mode = appearanceMode();
 +        for (const [id, button] of choicesById) button.setAttribute('aria-pressed', String(id === appearance));
 +        settings.hidden = !mode;
-+        legend.textContent = mode === 'dark' ? label('Obsidian Dark options', '黑曜深色选项') : label('Daylight Crystal options', '日光水晶选项');
++        legend.textContent = mode ? choicesById.get(activeAppearance).textContent : '';
 +        for (const [key, input] of inputsByKey) {
 +          input.checked = options[key === 'effects' ? `${mode}Effects` : key] === true;
 +        }
@@ -668,7 +573,6 @@
 +      const settings = document.querySelector(settingsSelector);
 +      if (settings && settings.nextElementSibling !== launcher) settings.after(launcher);
 +      updateProjects();
-+      syncEffects();
 +    }
 +
 +    function scheduleWorkbench() {
@@ -700,11 +604,6 @@
 +    }, listen);
 +    document.addEventListener('click', handleProjectClick, { capture: true, signal: events.signal });
 +    document.addEventListener('ag-appearance-changed', applyWorkbenchAppearance, listen);
-+    document.addEventListener('visibilitychange', () => {
-+      syncEffects();
-+      playStartupSnow();
-+    }, listen);
-+    media.addEventListener('change', syncEffects, listen);
 +    window.addEventListener('storage', (event) => {
 +      if (event.key === APPEARANCE_KEY) {
 +        dialog?.close();
@@ -712,94 +611,168 @@
 +      }
 +    }, listen);
 +    const observer = new MutationObserver(() => {
-+      if (!launcher.isConnected || (hasPalette() && options.projects && !projectsInitialized) || (effectMode() && !effects?.isConnected)) {
++      if (!launcher.isConnected || (hasPalette() && options.projects && !projectsInitialized)) {
 +        scheduleWorkbench();
 +      }
 +    });
 +    observer.observe(document.body, { childList: true, subtree: true });
 +    applyWorkbenchAppearance();
-+    if (BUNDLE_BOOT_SEQ === 1) performance.mark('ag-prism-ui-ready');
-+    playStartupSnow();
 +
 +    window.__ag_cleanup_fns.push(() => {
 +      events.abort();
 +      observer.disconnect();
 +      clearTimeout(scheduled);
-+      clearTimeout(openingCleanup);
-+      effects?.remove();
-+      opening?.remove();
++      stopSilk();
 +      dialog?.remove();
 +      launcher.remove();
 +      exitZen.remove();
-+      root.removeAttribute('data-ag-prism-zen');
-+      root.removeAttribute('data-ag-prism-wallpaper');
-+      root.style.removeProperty('--ag-prism-wallpaper');
-+      delete window.__ag_on_crystal_wallpaper;
-+      delete window.__ag_sync_prism_preferences;
++      root.removeAttribute('data-ag-suite-zen');
++      root.removeAttribute('data-agy-suite-theme');
++      root.removeAttribute('data-ag-wallpaper-off');
++      delete window.__ag_sync_suite_preferences;
 +    });
 +  }
---- a/core/runtime/90-tail.js
-+++ b/core/runtime/90-tail.js
-@@ -80,6 +80,7 @@
-       mountCodexSettingsUi();
-     }
-     if (typeof mountUsageAnalytics === 'function') mountUsageAnalytics();
-+    if (typeof mountCrystalWorkbench === 'function') mountCrystalWorkbench();
-     ensureStylesAtEndOfHead();
-   }
- 
---- a/core/styles/00-base.css
-+++ b/core/styles/00-base.css
-@@ -190,7 +190,7 @@ body[data-agy-theme][data-newux-theme="onyx"] .surface-composer:focus-within > .
- #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button),
- :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
-   background-color: var(--ag-send-btn-bg, #2B7FFF) !important;
--  color: #FFFFFF !important;
-+  color: var(--ag-send-btn-fg, #FFFFFF) !important;
-   border: 1px solid var(--ag-send-btn-border, #2B7FFF) !important;
-   box-shadow: var(--ag-send-btn-shadow, 0 2px 6px rgba(43, 127, 255, 0.28)) !important;
- }
-@@ -202,8 +202,8 @@ body[data-agy-theme][data-newux-theme="onyx"] .surface-composer:focus-within > .
- }
- 
- #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) * {
--  color: #FFFFFF !important;
--  fill: #FFFFFF !important;
-+  color: var(--ag-send-btn-fg, #FFFFFF) !important;
-+  fill: var(--ag-send-btn-fg, #FFFFFF) !important;
- }
- 
- /* Single-ring search input focus while preserving checkbox/radio/range accessibility */
---- a/core/styles/10-light-codex.css
-+++ b/core/styles/10-light-codex.css
-@@ -2,8 +2,10 @@
-  * core/styles/10-light-codex.css — Default Light Theme: Codex Pure White
-  * ============================================================================ */
- 
--html:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
--html:not([data-ag-theme-mode="dark"]) body:not(.dark) {
-+html[data-ag-theme-mode="light"],
-+html[data-ag-theme-mode="light"] body,
-+html:not([data-ag-theme-mode]):not(:has(> body.dark)),
-+html:not([data-ag-theme-mode]) body:not(.dark) {
-   --primary: #2B7FFF !important;
-   --primary-foreground: #FFFFFF !important;
-   --editor-selection-background: rgba(43, 127, 255, 0.22) !important;
-@@ -83,12 +85,12 @@ html[data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body {
-   --error: #DC2626 !important;
- }
- 
--html:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"] {
-+:is(html[data-ag-theme-mode="light"] body, html:not([data-ag-theme-mode]) body:not(.dark):not(.theme-dark)) #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"] {
-   background-color: rgba(0, 0, 0, 0.07) !important;
-   color: #171717 !important;
- }
- 
--html:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"]:hover {
-+:is(html[data-ag-theme-mode="light"] body, html:not([data-ag-theme-mode]) body:not(.dark):not(.theme-dark)) #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"]:hover {
-   background-color: rgba(0, 0, 0, 0.12) !important;
-   color: #0D0D0D !important;
- }
+--- /dev/null
++++ b/core/styles/49-appearance.css
+@@ -0,0 +1,138 @@
++html[data-ag-suite-zen] [data-testid="sidebar-split"] > :first-child {
++  display: none !important;
++}
++
++html[data-ag-suite-zen] [data-testid="sidebar-split"] {
++  grid-template-columns: minmax(0, 1fr) !important;
++}
++
++html[data-ag-suite-zen] [data-testid="sidebar-split"] > :last-child {
++  flex: 1 1 auto !important;
++  width: 100% !important;
++}
++
++#ag-appearance-button,
++#ag-suite-zen-exit,
++#ag-appearance-gallery button {
++  font: inherit;
++  cursor: pointer;
++  border: 1px solid var(--border, #cbd9ee);
++  border-radius: 6px;
++  background: var(--secondary, #eaf1fe);
++  color: var(--foreground, #0f172a);
++}
++
++#ag-appearance-button {
++  padding: 3px 8px;
++  margin-inline: 4px;
++  white-space: nowrap;
++  font-size: 12px;
++}
++
++#ag-suite-zen-exit {
++  position: fixed;
++  inset-block-start: 65px;
++  inset-inline-end: 20px;
++  z-index: 45;
++  padding: 6px 10px;
++  border-color: var(--card-border, #cbd9ee);
++  background: var(--card, #fff);
++  font-size: 12px;
++  line-height: 1.4;
++}
++
++#ag-appearance-button:hover,
++#ag-suite-zen-exit:hover,
++#ag-appearance-gallery button:hover {
++  border-color: var(--primary, #4c58c7);
++}
++
++#ag-appearance-gallery {
++  width: min(510px, calc(100vw - 36px));
++  max-height: calc(100vh - 36px);
++  overflow: auto;
++  margin: auto;
++  padding: 18px;
++  color: var(--foreground, #0f172a);
++  background: var(--card, #fff);
++  border: 1px solid var(--border, #cbd9ee);
++  border-radius: 10px;
++  font-size: 13px;
++}
++
++#ag-appearance-gallery::backdrop {
++  background: #12214747;
++}
++
++#ag-appearance-gallery > header {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 8px;
++  margin-bottom: 14px;
++}
++
++#ag-appearance-gallery h2 {
++  margin: 0;
++  font-size: 16px;
++}
++
++#ag-appearance-gallery button {
++  padding: 5px 9px;
++}
++
++#ag-appearance-gallery .ag-appearance-choices {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
++  gap: 7px;
++}
++
++#ag-appearance-gallery .ag-appearance-choices button {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  min-height: 39px;
++  color: var(--foreground) !important;
++  background: var(--secondary) !important;
++  text-align: left;
++}
++
++#ag-appearance-gallery .ag-theme-swatch {
++  width: 32px;
++  height: 19px;
++  border: 1px solid var(--border);
++  border-radius: 5px;
++}
++
++#ag-appearance-gallery .ag-appearance-choices button[aria-pressed="true"] {
++  border-color: var(--primary) !important;
++  box-shadow: inset 0 0 0 1px var(--primary) !important;
++}
++
++#ag-appearance-gallery button[aria-pressed="true"]::after {
++  content: '✓';
++  margin-inline-start: auto;
++}
++
++html[data-agy-suite-theme][data-ag-wallpaper-off],
++html[data-agy-suite-theme][data-ag-wallpaper-off] body {
++  background-image: none !important;
++}
++
++#ag-appearance-gallery fieldset {
++  margin: 15px 0 0;
++  padding: 8px 10px;
++  border: 1px solid var(--border, #cbd9ee);
++  border-radius: 6px;
++}
++
++#ag-appearance-gallery label {
++  display: flex;
++  align-items: center;
++  gap: 7px;
++  padding-bottom: 7px;
++}
++
++#ag-appearance-gallery input {
++  accent-color: var(--foreground, #0f172a);
++}
 --- a/core/styles/30-telemetry.css
 +++ b/core/styles/30-telemetry.css
 @@ -164,53 +164,53 @@
@@ -970,7 +943,7 @@
    --ag-q-fg-2: var(--secondary-foreground, #c4c4ca);
 --- a/core/styles/38-activity-view.css
 +++ b/core/styles/38-activity-view.css
-@@ -48,21 +48,21 @@ html[data-ag-activity-open="true"] [data-testid="conversation-list-sidebar"] {
+@@ -48,21 +48,21 @@
    color: #1D6FEF !important;
  }
  
@@ -996,7 +969,7 @@
    background-color: rgba(43, 127, 255, 0.40);
    color: #82B9FF !important;
  }
-@@ -79,7 +79,7 @@ html[data-ag-activity-open="true"] [data-testid="conversation-list-sidebar"] {
+@@ -79,7 +79,7 @@
    pointer-events: none;
  }
  
@@ -1005,7 +978,7 @@
    background-color: #5EA3FF;
    box-shadow: 0 0 0 1.5px var(--sidebar, #232323);
  }
-@@ -150,7 +150,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -150,7 +150,7 @@
    display: flex;
  }
  
@@ -1014,7 +987,7 @@
    background-color: var(--sidebar, #232323);
    color: var(--ag-sidebar-fg, #DEDEDE);
  }
-@@ -192,7 +192,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -192,7 +192,7 @@
    white-space: nowrap;
  }
  
@@ -1023,7 +996,7 @@
    color: #9A9A9A;
  }
  
-@@ -224,12 +224,12 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -224,12 +224,12 @@
    color: var(--ag-sidebar-selected-fg, #0D0D0D) !important;
  }
  
@@ -1039,7 +1012,7 @@
    background-color: rgba(255, 255, 255, 0.08);
    color: #FFFFFF !important;
  }
-@@ -239,7 +239,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -239,7 +239,7 @@
    background-color: rgba(43, 127, 255, 0.12);
  }
  
@@ -1048,7 +1021,7 @@
    color: #60A5FA !important;
    background-color: rgba(43, 127, 255, 0.22);
  }
-@@ -267,7 +267,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -267,7 +267,7 @@
    background-color: var(--sidebar-muted, #F1F1F1);
  }
  
@@ -1057,7 +1030,7 @@
    background-color: rgba(255, 255, 255, 0.055);
  }
  
-@@ -275,7 +275,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -275,7 +275,7 @@
    background-color: #EFEFEF;
  }
  
@@ -1066,7 +1039,7 @@
    background-color: #353535;
  }
  
-@@ -304,7 +304,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -304,7 +304,7 @@
    background-color: #2B7FFF;
  }
  
@@ -1075,7 +1048,7 @@
    background-color: #5EA3FF;
  }
  
-@@ -327,7 +327,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -327,7 +327,7 @@
    color: var(--ag-sidebar-muted-fg, #676767);
  }
  
@@ -1084,7 +1057,7 @@
    color: #9A9A9A;
  }
  
-@@ -369,7 +369,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -369,7 +369,7 @@
    color: var(--ag-sidebar-row-fg, #262626) !important;
  }
  
@@ -1093,7 +1066,7 @@
    color: #E2E2E2 !important;
  }
  
-@@ -379,8 +379,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -379,8 +379,8 @@
    font-weight: 550 !important;
  }
  
@@ -1104,7 +1077,7 @@
    color: #FFFFFF !important;
  }
  
-@@ -396,7 +396,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -396,7 +396,7 @@
    color: var(--ag-sidebar-muted-fg, #676767);
  }
  
@@ -1113,7 +1086,7 @@
    color: #8E8E8E;
  }
  
-@@ -436,11 +436,11 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -436,11 +436,11 @@
    color: #0D0D0D;
  }
  
@@ -1127,7 +1100,7 @@
    background-color: rgba(255, 255, 255, 0.12);
    color: #FFFFFF;
  }
-@@ -455,7 +455,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -455,7 +455,7 @@
    user-select: none;
  }
  
@@ -1136,7 +1109,7 @@
    color: #969696;
  }
  
-@@ -497,7 +497,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -497,7 +497,7 @@
    user-select: none;
  }
  
@@ -1145,7 +1118,7 @@
    color: #8E8E8E;
  }
  
-@@ -524,11 +524,11 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -524,11 +524,11 @@
    color: var(--ag-sidebar-selected-fg, #0D0D0D);
  }
  
@@ -1159,7 +1132,7 @@
    background-color: rgba(255, 255, 255, 0.07);
    color: #FFFFFF;
  }
-@@ -547,7 +547,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -547,7 +547,7 @@
    user-select: none;
  }
  
@@ -1168,7 +1141,7 @@
    background-color: #2B2B2B;
    border-color: rgba(255, 255, 255, 0.11);
    color: #ECECEC;
-@@ -575,8 +575,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -575,8 +575,8 @@
    color: #707070 !important;
  }
  
@@ -1179,7 +1152,7 @@
    color: #9A9A9A !important;
  }
  
-@@ -599,7 +599,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -599,7 +599,7 @@
    color: #0D0D0D;
  }
  
@@ -1188,7 +1161,7 @@
    background-color: rgba(255, 255, 255, 0.09);
    color: #FFFFFF;
  }
-@@ -626,7 +626,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -626,7 +626,7 @@
    background-color: rgba(0, 0, 0, 0.055);
  }
  
@@ -1197,7 +1170,7 @@
    background-color: rgba(255, 255, 255, 0.08);
  }
  
-@@ -645,7 +645,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -645,7 +645,7 @@
    color: #2B7FFF !important;
  }
  
@@ -1206,7 +1179,7 @@
    color: #60A5FA !important;
  }
  
-@@ -655,7 +655,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -655,7 +655,7 @@
    background-color: rgba(0, 0, 0, 0.08);
  }
  
@@ -1215,7 +1188,7 @@
    background-color: rgba(255, 255, 255, 0.09);
  }
  
-@@ -688,8 +688,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -688,8 +688,8 @@
    z-index: 2;
  }
  
@@ -1226,7 +1199,7 @@
    background-color: #58A6FF;
  }
  
-@@ -724,7 +724,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -724,7 +724,7 @@
    box-shadow: 0 0 0 2px rgba(43, 127, 255, 0.22);
  }
  
@@ -1246,6 +1219,63 @@
    --ag-ua-canvas: #131519;
    --ag-ua-card: #191c22;
    --ag-ua-sub: #21252e;
+@@ -102,6 +102,56 @@
+   --ag-ua-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+   --ag-ua-nav-hover: rgba(255, 255, 255, 0.06);
+ }
++
++/* Use the active suite palette, including changes while Settings stays open. */
++html[data-agy-suite-theme][data-ag-theme-mode] body :is(#ag-analytics-nav-btn, #ag-analytics-pane) {
++  --ag-ua-canvas: var(--background);
++  --ag-ua-card: var(--card);
++  --ag-ua-fg: var(--foreground);
++  --ag-ua-fg2: color-mix(in srgb, var(--foreground) 86%, var(--ag-ua-card));
++  --ag-ua-muted: color-mix(in srgb, var(--foreground) 72%, var(--ag-ua-card));
++  --ag-ua-muted2: color-mix(in srgb, var(--foreground) 63%, var(--ag-ua-card));
++  --ag-ua-sub: color-mix(in srgb, var(--foreground) 6%, var(--ag-ua-card));
++  --ag-ua-line: color-mix(in srgb, var(--foreground) 13%, var(--ag-ua-card));
++  --ag-ua-line2: color-mix(in srgb, var(--foreground) 23%, var(--ag-ua-card));
++  --ag-ua-acc: var(--primary);
++  --ag-ua-acc-fg: color-mix(in srgb, var(--ag-ua-acc) 62%, var(--foreground));
++  --ag-ua-acc-bg: color-mix(in srgb, var(--ag-ua-acc) 13%, var(--ag-ua-card));
++  --ag-ua-focus: var(--ag-ua-acc);
++  --ag-ua-hov: color-mix(in srgb, var(--ag-ua-acc) 8%, var(--ag-ua-card));
++  --ag-ua-nav-hover: var(--ag-ua-hov);
++  --ag-ua-shadow: var(--shadow-md);
++  --ag-ua-good: color-mix(in srgb, var(--success) 75%, var(--foreground));
++  --ag-ua-warn: color-mix(in srgb, var(--warning) 70%, var(--foreground));
++  --ag-ua-bad: color-mix(in srgb, var(--error) 80%, var(--foreground));
++  --ag-ua-bad-bg: color-mix(in srgb, var(--error) 9%, var(--ag-ua-card));
++  --ag-ua-d1: var(--chart-1);
++  --ag-ua-d2: var(--chart-2);
++  --ag-ua-d3: var(--chart-3);
++  --ag-ua-d4: var(--chart-4);
++  --ag-ua-d5: var(--chart-5);
++  --ag-ua-d6: var(--chart-6);
++  --ag-ua-bar-out: var(--chart-2);
++  --ag-ua-bar-in: var(--chart-1);
++  --ag-ua-bar-cache: color-mix(in srgb, var(--chart-3) 71%, var(--ag-ua-card));
++  --ag-ua-hm0: var(--ag-ua-sub);
++  --ag-ua-hm1: color-mix(in srgb, var(--ag-ua-acc) 19%, var(--ag-ua-card));
++  --ag-ua-hm2: color-mix(in srgb, var(--ag-ua-acc) 37%, var(--ag-ua-card));
++  --ag-ua-hm3: color-mix(in srgb, var(--ag-ua-acc) 56%, var(--ag-ua-card));
++  --ag-ua-hm4: color-mix(in srgb, var(--ag-ua-acc) 77%, var(--ag-ua-card));
++  --ag-ua-hm5: var(--ag-ua-acc);
++}
++
++/* The two glass palettes define a transparent canvas. Anchor charts on a solid surface. */
++html:is([data-agy-suite-theme="midnight"], [data-agy-suite-theme="storm-glass"])[data-ag-theme-mode] body :is(#ag-analytics-nav-btn, #ag-analytics-pane) {
++  --ag-ua-canvas: var(--popover);
++  --ag-ua-card: color-mix(in srgb, var(--foreground) 6%, var(--popover));
++}
++
++html:is([data-agy-suite-theme="storm-glass"], [data-agy-suite-theme="ink-wash"])[data-ag-theme-mode] body :is(#ag-analytics-nav-btn, #ag-analytics-pane) {
++  --ag-ua-acc: var(--link);
++}
++
+ 
+ /* Settings sidebar navigation item */
+ #ag-analytics-nav-btn {
 --- a/core/styles/45-settings-ui.css
 +++ b/core/styles/45-settings-ui.css
 @@ -36,14 +36,14 @@
@@ -1265,7 +1295,7 @@
    --ag-s-bg: var(--background, #FFFFFF);
    --ag-s-sidebar: var(--sidebar, #F9F9F9);
    --ag-s-selected: var(--sidebar-secondary, #EFEFEF);
-@@ -69,7 +69,7 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
+@@ -69,7 +69,7 @@
  }
  
  /* Codex Dark palette — applied ONLY when Codex Theme module is enabled */
@@ -1274,406 +1304,159 @@
    --ag-s-bg: var(--background, #181818);
    --ag-s-sidebar: var(--sidebar, #232323);
    --ag-s-selected: var(--sidebar-secondary, #353535);
+--- a/core/installer/features.mjs
++++ b/core/installer/features.mjs
+@@ -15,6 +15,8 @@
+   '/core/manifest.json',
+   '/core/installer',
+   '/core/daemon/paths.mjs',
++  '/core/daemon/suite-ids.mjs',
++  '/core/appearance-LICENSE.txt',
+   '/core/daemon/cdp-bridge.mjs',
+   '/core/daemon/cdp-relaunch.mjs',
+   '/core/daemon/updater.mjs',
+@@ -27,19 +29,25 @@
+ export const FEATURE_GROUPS = Object.freeze({
+   theme: {
+     id: 'theme',
+-    label: 'Codex 风格昼夜主题 (codex-pure-white / codex-dark)',
++    label: '界面主题与背景（跟随明暗或固定外观）',
+     configKeys: ['theme'],
+     sparsePaths: [
+       '/core/styles/00-base.css',
+       '/core/styles/10-light-codex.css',
+       '/core/styles/20-dark-codex.css',
+-      '/core/runtime/20-theme-sync.js'
++      '/core/runtime/19-suite.js',
++      '/core/runtime/20-theme-sync.js',
++      '/core/runtime/80-appearance.js',
++      '/core/styles/49-appearance.css'
+     ],
+     coreRelPaths: [
+       'styles/00-base.css',
+       'styles/10-light-codex.css',
+       'styles/20-dark-codex.css',
+-      'runtime/20-theme-sync.js'
++      'runtime/19-suite.js',
++      'runtime/20-theme-sync.js',
++      'runtime/80-appearance.js',
++      'styles/49-appearance.css'
+     ],
+     aliases: ['theme', 'codex', 'style', 'styles', 'css', 'dark', 'light']
+   },
+--- a/core/runtime/75-settings-ui.js
++++ b/core/runtime/75-settings-ui.js
+@@ -391,8 +391,8 @@
+             secLiveTelemetryHintOff: '开启后可配置密度、面板额度与 SSH',
+             secWorkflow: '效率增强',
+             secWorkflowHint: '默认关闭，按需开启',
+-            modTheme: 'Codex 昼夜主题',
+-            modThemeDesc: '浅色纯白与中性炭灰深色配色，随 IDE 外观自动切换',
++            modTheme: '界面主题与背景',
++            modThemeDesc: '在侧栏「主题」中选择外观、背景与特效，支持跟随 Antigravity 明暗',
+             modI18n: '插件汉化',
+             modI18nDesc: '只切换本插件设置、额度和状态面板的中文，不影响 Antigravity 本体汉化',
+             modFonts: '自定义字体',
+@@ -474,7 +474,7 @@
+             fontChatDesc: 'AI 回复正文、用户气泡与输入框',
+             fontCodeLbl: '代码与等宽字体',
+             fontCodeDesc: '代码块、行内代码、代码审查、编辑器与等宽数值',
+-            fontCodexDefault: uiState.config.modules.theme !== false ? '跟随 Codex 主题' : '跟随 IDE 默认',
++            fontCodexDefault: uiState.config.modules.theme !== false ? '跟随当前主题' : '跟随 IDE 默认',
+             secUpdate: '版本与更新',
+             updTitle: '插件版本',
+             updDescIdle: '从 GitHub 仓库检查新版本并直接更新，保留 user/ 个人配置',
+@@ -519,8 +519,8 @@
+           secLiveTelemetryHintOff: 'Enable to configure layout, panel quota & SSH',
+           secWorkflow: 'Workflow & Productivity',
+           secWorkflowHint: 'Off by default · Opt-in',
+-          modTheme: 'Codex Light & Dark Theme',
+-          modThemeDesc: 'Pure white light and charcoal dark palettes that follow IDE appearance automatically',
++          modTheme: 'Appearance and backgrounds',
++          modThemeDesc: 'Use Themes in the sidebar to select a look or follow Antigravity.',
+           modI18n: 'Plugin Localization',
+           modI18nDesc: 'Translate only this plugin; Antigravity app localization is managed independently',
+           modFonts: 'Custom Typography',
+@@ -602,7 +602,7 @@
+           fontChatDesc: 'Assistant replies, user bubbles, and composer',
+           fontCodeLbl: 'Code & Monospace Font',
+           fontCodeDesc: 'Code blocks, inline code, code review, editors, and monospace metrics',
+-          fontCodexDefault: uiState.config.modules.theme !== false ? 'Follow Codex Theme' : 'IDE Default',
++          fontCodexDefault: uiState.config.modules.theme !== false ? 'Follow current theme' : 'IDE Default',
+           secUpdate: 'Updates',
+           updTitle: 'Plugin Version',
+           updDescIdle: 'Check GitHub for updates and apply directly; user/ config is preserved',
 --- /dev/null
-+++ b/core/styles/49-prism-crystal.css
-@@ -0,0 +1,400 @@
-+/* Prism Crystal palette adapted from onlyGuo/antigravity-language (MIT). */
-+/* Paired palettes use the selected references with the existing Codex controls. */
-+html[data-ag-prism-palette="obsidian"] {
-+  --ag-palette-sidebar: #09090b;
-+  --ag-palette-canvas: #0e0e11;
-+  --ag-palette-panel: #17171c;
-+  --ag-palette-fg: #f0f1f4;
-+  --ag-palette-muted: #b1b4bf;
-+  --ag-palette-border: #292932;
-+  --ag-palette-accent: #a4b4ed;
-+  --ag-palette-accent-ink: #151a2d;
-+  --ag-palette-selection: #222637;
-+  --ag-palette-scheme: dark;
-+}
++++ b/tests/suite-appearance.test.mjs
+@@ -0,0 +1,47 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { runInNewContext } from 'node:vm';
++import { createBundleController, sanitizeConfigPatch } from '../core/daemon/paths.mjs';
++import { suiteIds } from '../core/daemon/suite-ids.mjs';
 +
-+html[data-ag-prism-palette="crystal"] {
-+  --ag-palette-sidebar: #e8eef6;
-+  --ag-palette-canvas: #f4f7fb;
-+  --ag-palette-panel: #fff;
-+  --ag-palette-fg: #18212c;
-+  --ag-palette-muted: #465368;
-+  --ag-palette-border: #cad8e9;
-+  --ag-palette-accent: #4c58b7;
-+  --ag-palette-accent-ink: #fff;
-+  --ag-palette-selection: #dce7f7;
-+  --ag-palette-scheme: light;
-+}
++const read = name => readFileSync(new URL('../core/' + name, import.meta.url), 'utf8');
++const themes = runInNewContext(read('runtime/19-suite.js') + '\ngetSuiteCatalog()');
++const prefs = (appearance, options) => sanitizeConfigPatch({}, {appearancePrefs: {appearance, options}}).appearancePrefs;
 +
-+html[data-ag-prism-palette][data-ag-theme-mode],
-+html[data-ag-prism-palette][data-ag-theme-mode] body,
-+html[data-ag-prism-palette][data-ag-theme-mode] body:is(.dark, [data-agy-theme]) {
-+  color-scheme: var(--ag-palette-scheme) !important;
-+  --background: var(--ag-palette-canvas) !important;
-+  --content: var(--ag-palette-canvas) !important;
-+  --foreground: var(--ag-palette-fg) !important;
-+  --muted-foreground: var(--ag-palette-muted) !important;
-+  --secondary-foreground: var(--ag-palette-fg) !important;
-+  --placeholder: var(--ag-palette-muted) !important;
-+  --sidebar-foreground: var(--ag-palette-fg) !important;
-+  --card-foreground: var(--ag-palette-fg) !important;
-+  --primary: var(--ag-palette-accent) !important;
-+  --primary-foreground: var(--ag-palette-accent-ink) !important;
-+  --ring: var(--ag-palette-accent) !important;
-+  --link: var(--ag-palette-accent) !important;
-+  --accent: var(--ag-palette-selection) !important;
-+  --accent-foreground: var(--ag-palette-fg) !important;
-+  --shell: var(--ag-palette-sidebar) !important;
-+  --sidebar: var(--ag-palette-sidebar) !important;
-+  --sidebar-secondary: var(--ag-palette-selection) !important;
-+  --sidebar-muted: var(--ag-palette-panel) !important;
-+  --vscode-sideBar-background: var(--ag-palette-sidebar) !important;
-+  --sidebar-border: var(--ag-palette-border) !important;
-+  --border: var(--ag-palette-border) !important;
-+  --card: var(--ag-palette-panel) !important;
-+  --card-border: var(--ag-palette-border) !important;
-+  --card-edge: var(--ag-palette-border) !important;
-+  --popover: var(--ag-palette-panel) !important;
-+  --popover-foreground: var(--ag-palette-fg) !important;
-+  --glass: var(--ag-palette-panel) !important;
-+  --glass-border: var(--ag-palette-border) !important;
-+  --secondary: var(--ag-palette-selection) !important;
-+  --muted: var(--ag-palette-panel) !important;
-+  --input: var(--ag-palette-border) !important;
-+  --onyx-frame: var(--ag-palette-sidebar) !important;
-+  --onyx-well: var(--ag-palette-canvas) !important;
-+  --onyx-raised: var(--ag-palette-panel) !important;
-+  --onyx-selected: var(--ag-palette-selection) !important;
-+  --onyx-key: var(--ag-palette-panel) !important;
-+  --home-glow: transparent !important;
-+  --ag-composer-card-bg: var(--ag-palette-panel);
-+  --ag-composer-card-border: var(--ag-palette-border);
-+  --ag-composer-card-shadow: none;
-+  --ag-composer-card-focus-border: var(--ag-palette-accent);
-+  --ag-composer-card-focus-shadow: none;
-+  --ag-composer-tray-bg: var(--ag-palette-canvas);
-+  --ag-composer-tray-border: var(--ag-palette-border);
-+  --ag-composer-top-fg: var(--ag-palette-fg);
-+  --ag-composer-ctrl-fg: var(--ag-palette-fg);
-+  --ag-composer-top-hover-bg: var(--ag-palette-selection);
-+  --ag-composer-top-hover-fg: var(--ag-palette-fg);
-+  --ag-send-btn-bg: var(--ag-palette-accent);
-+  --ag-send-btn-fg: var(--ag-palette-accent-ink);
-+  --ag-send-btn-hover-bg: color-mix(in srgb, var(--ag-palette-accent), var(--ag-palette-fg) 12%);
-+  --ag-send-btn-shadow: none;
-+  --ag-sidebar-fg: var(--ag-palette-fg);
-+  --ag-sidebar-row-fg: var(--ag-palette-fg);
-+  --ag-sidebar-header-fg: var(--ag-palette-muted);
-+  --ag-sidebar-header-title-fg: var(--ag-palette-fg);
-+  --ag-sidebar-selected-fg: var(--ag-palette-fg);
-+  --ag-sidebar-muted-fg: var(--ag-palette-muted);
-+  --ag-dialog-title-fg: var(--ag-palette-fg);
-+}
++test('Suite selections round-trip and old light/dark preferences migrate', () => {
++  assert.deepEqual(Object.keys(themes), suiteIds);
++  for (const id of [...suiteIds, 'native', 'follow-host']) assert.equal(prefs(id).appearance, id);
++  assert.equal(prefs('unknown').appearance, 'follow-host');
++  assert.equal(prefs('dark').appearance, 'midnight');
++  assert.equal(prefs('light').appearance, 'frosted-ceramic');
++  assert.deepEqual(prefs('light', {wallpaper:false, darkEffects:false}).options,
++    {wallpaper:false, darkEffects:false, lightEffects:true, projects:true});
++});
 +
-+html[data-ag-prism-palette] :is([data-testid="home-greeting"], [data-testid="home-splash-content"], [data-testid="user-message-content"], [data-testid="agent-response"] [data-markdown-root], [id="antigravity.agentSidePanelInputBox"] [data-lexical-editor="true"]) {
-+  color: var(--ag-palette-fg) !important;
-+}
++test('Usage analytics uses suite-provided chart colors, six heat levels and readable glass surfaces', () => {
++  const css = read('styles/42-usage-analytics.css').split('/* Use the active suite palette')[1].split('/* Settings sidebar')[0];
++  for (let i = 1; i <= 6; i++) {
++    assert.ok(css.includes('--ag-ua-d' + i + ': var(--chart-' + i + ')'));
++    assert.ok(css.includes('--ag-ua-hm' + (i - 1) + ':'));
++  }
++  for (const [id, theme] of Object.entries(themes)) {
++    assert.ok(theme.css.includes('data-agy-suite-theme="' + id + '"'));
++    for (const [, name] of css.matchAll(/var\((--[\w-]+)\)/g)) {
++      if (!name.startsWith('--ag-ua-')) assert.ok(theme.css.includes(name + ':'), id + ' missing ' + name);
++    }
++    if (theme.css.includes('--background: transparent')) assert.ok(css.includes('data-agy-suite-theme="' + id + '"'));
++  }
++});
 +
-+html[data-ag-prism-palette] [id="antigravity.agentSidePanelInputBox"] :is([data-lexical-editor="true"] + :is(p, div).pointer-events-none, [data-placeholder].pointer-events-none) {
-+  color: var(--ag-palette-muted) !important;
-+}
-+
-+html[data-ag-prism-palette] :is(#ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu, #ag-settings-font-menu) {
-+  --ag-s-fg: var(--ag-palette-fg) !important;
-+  --ag-s-fg-2: var(--ag-palette-muted) !important;
-+  --ag-s-fg-3: var(--ag-palette-muted) !important;
-+}
-+
-+html[data-ag-prism-palette] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-+  color: var(--ag-palette-muted) !important;
-+  opacity: 1 !important;
-+}
-+
-+html[data-ag-prism-palette] :is(#ag-live-metrics-pill, .ag-live-metrics-pill):hover,
-+html[data-ag-prism-palette] :is(#ag-live-metrics-pill, .ag-live-metrics-pill):hover :is(#ag-live-metrics-text, .ag-live-metrics-text) {
-+  color: var(--ag-palette-fg) !important;
-+}
-+
-+html[data-ag-prism-palette] :is(#ag-quota, .ag-quota-tt) [data-disabled="true"] {
-+  opacity: .88;
-+}
-+
-+html[data-ag-prism-palette][data-ag-theme-mode] #ag-activity-view :is(.ag-av-title, .ag-av-card[data-selected="true"] .ag-av-title, .ag-av-card[data-unread="true"] .ag-av-title) {
-+  color: var(--ag-palette-fg) !important;
-+}
-+
-+html[data-ag-prism-palette] #ag-activity-view :is(.ag-av-section-title, .ag-av-workspace, .ag-av-secondary, .ag-av-preview, .ag-av-fallback) {
-+  color: var(--ag-palette-muted) !important;
-+}
-+
-+html[data-ag-prism-crystal] :is([data-testid="autoscroll-viewport"], [data-testid="conversation-view"]) {
-+  background-color: transparent !important;
-+}
-+
-+html[data-ag-prism-crystal] :is(.surface-composer-card, [data-testid="artifact-card"], [data-testid="changed-files-card-header"]) {
-+  background-color: var(--card) !important;
-+  border-color: var(--card-border) !important;
-+  box-shadow: inset 0 2px #edf5ff !important;
-+}
-+
-+html[data-ag-prism-crystal] :is(.surface-composer-card, [data-testid="artifact-card"]):focus-within {
-+  border-color: var(--ring) !important;
-+}
-+
-+html[data-ag-prism-crystal] :is([data-testid="user-message-bubble"], .agy-user-bubble) {
-+  background: var(--sidebar-secondary) !important;
-+  color: var(--foreground) !important;
-+}
-+
-+html[data-ag-prism-crystal] :is([role="menu"], [role="listbox"], [role="dialog"]:not(#ag-appearance-gallery)) {
-+  border-color: var(--border) !important;
-+}
-+
-+html[data-ag-prism-crystal] :is([data-testid^="settings-nav-item-"], [data-testid="conversation-row-sidebar"])[aria-current="page"] {
-+  background: var(--sidebar-secondary) !important;
-+  color: var(--foreground) !important;
-+}
-+
-+/* The host paints an opaque shell over body. Paint the image on the foreground scene. */
-+html[data-ag-prism-wallpaper] body:not([data-has-browser-hole="true"]) :is(.agy-home, [data-testid="conversation-view"]) {
-+  background-image: linear-gradient(165deg, rgb(244 248 255 / 22%), rgb(244 248 255 / 32%)), var(--ag-prism-wallpaper, none) !important;
-+  background-position: center !important;
-+  background-size: cover !important;
-+  background-repeat: no-repeat !important;
-+}
-+
-+html[data-ag-prism-wallpaper][data-ag-theme-mode="dark"] body:not([data-has-browser-hole="true"]) :is(.agy-home, [data-testid="conversation-view"]) {
-+  background-image: linear-gradient(180deg, rgb(14 14 17 / 36%), rgb(14 14 17 / 55%) 55%, rgb(14 14 17 / 60%)), var(--ag-prism-wallpaper, none) !important;
-+}
-+
-+#ag-prism-opening {
-+  position: fixed;
-+  inset: 34px 0 0;
-+  overflow: hidden;
-+  pointer-events: none;
-+}
-+
-+:is(.agy-home, [data-testid="conversation-view"]):has(> #ag-prism-effects) {
-+  isolation: isolate;
-+}
-+
-+:is(.agy-home, [data-testid="conversation-view"]):has(> #ag-prism-effects[data-needs-position]) {
-+  position: relative;
-+}
-+
-+[data-testid="conversation-view"]:has(> #ag-prism-effects) [data-testid="autoscroll-viewport"] {
-+  background-color: transparent !important;
-+}
-+
-+#ag-prism-effects {
-+  position: absolute;
-+  inset: 0;
-+  z-index: -1;
-+  overflow: hidden;
-+  pointer-events: none;
-+}
-+
-+#ag-prism-effects[data-mode="dark"] {
-+  --ag-effect-reflection: linear-gradient(126deg, transparent 45%, #afb1b525 51%, #fff4 55%, #d9dadc1f 61%, transparent 70%),
-+    radial-gradient(ellipse at 79% 85%, #fff2, transparent 49%);
-+  --ag-effect-shard: #e9e9edd4;
-+}
-+
-+#ag-prism-effects[data-mode="light"] {
-+  --ag-effect-reflection: linear-gradient(134deg, transparent 17%, #5b65731c 30%, #59657547 39%, #fffc 45%, transparent 56%),
-+    radial-gradient(ellipse at 82% 16%, #fff9, transparent 46%);
-+  --ag-effect-shard: #505d70bd;
-+}
-+
-+#ag-prism-effects::before,
-+#ag-prism-effects::after {
-+  content: '';
-+  position: absolute;
-+}
-+
-+#ag-prism-effects::before {
-+  inset: -15%;
-+  background: var(--ag-effect-reflection);
-+  animation: ag-prism-reflection 9s ease-in-out infinite alternate;
-+}
-+
-+#ag-prism-effects::after {
-+  inset: 6% 4% 12%;
-+  background:
-+    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 11% 26% / 9px 10px no-repeat,
-+    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 19% 63% / 7px 8px no-repeat,
-+    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 36% 14% / 7px 8px no-repeat,
-+    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 65% 8% / 6px 8px no-repeat,
-+    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 78% 29% / 8px 10px no-repeat,
-+    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 86% 57% / 7px 9px no-repeat,
-+    linear-gradient(135deg, transparent 20%, var(--ag-effect-shard) 21% 66%, transparent 67%) 92% 81% / 8px 9px no-repeat;
-+  animation: ag-prism-shards 10s ease-in-out infinite alternate;
-+}
-+
-+#ag-prism-opening {
-+  z-index: 42;
-+  background: linear-gradient(180deg, #91bbef3d, transparent 43%);
-+  animation: ag-prism-opening-fade 740ms ease-out both;
-+}
-+
-+html[data-ag-prism-crystal] #ag-prism-opening {
-+  background: linear-gradient(180deg, #bfd9ff78, transparent 43%);
-+}
-+
-+#ag-prism-opening i {
-+  position: absolute;
-+  inset-inline-start: var(--x);
-+  width: var(--size);
-+  height: var(--size);
-+  border: 1px solid #f6fbff;
-+  background: #91b5e5;
-+}
-+
-+#ag-prism-opening i {
-+  inset-block-start: calc(var(--y) / 4);
-+  box-shadow: 0 0 6px #e4f3ffcc;
-+  animation: ag-prism-fall 510ms var(--delay) ease-out both;
-+}
-+
-+body[data-has-browser-hole="true"] :is(#ag-prism-effects, #ag-prism-opening) {
-+  display: none;
-+}
-+
-+@media (prefers-reduced-motion: reduce) {
-+  #ag-prism-effects, #ag-prism-opening { display: none; }
-+}
-+
-+@keyframes ag-prism-reflection {
-+  from { transform: translate(-6%, -2%); opacity: .62; }
-+  to { transform: translate(7%, 3%); opacity: 1; }
-+}
-+
-+@keyframes ag-prism-shards {
-+  from { transform: translate(-8px, -10px); opacity: .68; }
-+  to { transform: translate(15px, 26px); opacity: 1; }
-+}
-+
-+@keyframes ag-prism-opening-fade {
-+  from { opacity: 1; }
-+  42% { opacity: .8; }
-+  to { opacity: 0; }
-+}
-+
-+@keyframes ag-prism-fall {
-+  from { transform: translateY(-22px) rotate(36deg); opacity: 0; }
-+  26% { opacity: 1; }
-+  to { transform: translate(18px, 130px) rotate(105deg); opacity: 0; }
-+}
-+
-+html[data-ag-prism-zen] [data-testid="sidebar-split"] > :first-child {
-+  display: none !important;
-+}
-+
-+html[data-ag-prism-zen] [data-testid="sidebar-split"] {
-+  grid-template-columns: minmax(0, 1fr) !important;
-+}
-+
-+html[data-ag-prism-zen] [data-testid="sidebar-split"] > :last-child {
-+  flex: 1 1 auto !important;
-+  width: 100% !important;
-+}
-+
-+#ag-appearance-button,
-+#ag-prism-zen-exit,
-+#ag-appearance-gallery button {
-+  font: inherit;
-+  cursor: pointer;
-+  border: 1px solid var(--border, #cbd9ee);
-+  border-radius: 6px;
-+  background: var(--secondary, #eaf1fe);
-+  color: var(--foreground, #0f172a);
-+}
-+
-+#ag-appearance-button {
-+  padding: 3px 8px;
-+  margin-inline: 4px;
-+  white-space: nowrap;
-+  font-size: 12px;
-+}
-+
-+#ag-prism-zen-exit {
-+  position: fixed;
-+  inset-block-start: 65px;
-+  inset-inline-end: 20px;
-+  z-index: 45;
-+  padding: 6px 10px;
-+  border-color: var(--card-border, #cbd9ee);
-+  background: var(--card, #fff);
-+  font-size: 12px;
-+  line-height: 1.4;
-+}
-+
-+#ag-appearance-button:hover,
-+#ag-prism-zen-exit:hover,
-+#ag-appearance-gallery button:hover {
-+  border-color: var(--primary, #4c58c7);
-+}
-+
-+#ag-appearance-gallery {
-+  width: min(510px, calc(100vw - 36px));
-+  max-height: calc(100vh - 36px);
-+  overflow: auto;
-+  margin: auto;
-+  padding: 18px;
-+  color: var(--foreground, #0f172a);
-+  background: var(--card, #fff);
-+  border: 1px solid var(--border, #cbd9ee);
-+  border-radius: 10px;
-+  font-size: 13px;
-+}
-+
-+#ag-appearance-gallery::backdrop {
-+  background: #12214747;
-+}
-+
-+#ag-appearance-gallery > header {
-+  display: flex;
-+  align-items: center;
-+  justify-content: space-between;
-+  gap: 8px;
-+  margin-bottom: 14px;
-+}
-+
-+#ag-appearance-gallery h2 {
-+  margin: 0;
-+  font-size: 16px;
-+}
-+
-+#ag-appearance-gallery button {
-+  padding: 5px 9px;
-+}
-+
-+.ag-appearance-choices {
-+  display: flex;
-+  flex-wrap: wrap;
-+  gap: 6px;
-+}
-+
-+#ag-appearance-gallery button[aria-pressed="true"] {
-+  border-color: var(--foreground, #0f172a);
-+  background: var(--foreground, #0f172a);
-+  color: var(--background, #fff);
-+}
-+
-+#ag-appearance-gallery fieldset {
-+  margin: 15px 0 0;
-+  padding: 8px 10px;
-+  border: 1px solid var(--border, #cbd9ee);
-+  border-radius: 6px;
-+}
-+
-+#ag-appearance-gallery label {
-+  display: flex;
-+  align-items: center;
-+  gap: 7px;
-+  padding-bottom: 7px;
-+}
-+
-+#ag-appearance-gallery input {
-+  accent-color: var(--foreground, #0f172a);
-+}
++test('Only the selected appearance engine is sent to each window', () => {
++  for (const safeMode of [false, true]) {
++    const controller = createBundleController({ safeMode });
++    controller.rebuildBundleIfNeeded(true);
++    const { cachedInjectScript: script } = controller.getState();
++    assert.equal(script.includes('function getSuiteCatalog()'), !safeMode);
++    assert.equal(script.includes('function mountSuiteWorkbench()'), !safeMode);
++    assert.equal(script.includes('00-base.css'), safeMode);
++    assert.ok(!script.includes('"appearanceStyles":'));
++  }
++});
+--- a/user/custom.css
++++ b/user/custom.css
+@@ -5,8 +5,8 @@
+  * daemon within ~2.5s without restarting Antigravity.
+  *
+  * Useful selectors / tokens:
+- *   html[data-ag-preset="codex-pure-white"]   (Light Codex pure-white mode)
+- *   html[data-ag-theme-mode="dark"]           (Codex Charcoal Dark mode)
++ *   html[data-agy-suite-theme="warm-paper"]  (Warm Paper)
++ *   html[data-ag-theme-mode="dark"]           (All dark appearances)
+  *   #ag-live-metrics-pill                     (Centered status & telemetry bar)
+  *   #ag-live-metrics-tooltip                  (Bento detail card)
+  */
+--- a/user/custom.js
++++ b/user/custom.js
+@@ -6,7 +6,7 @@
+  *
+  * Available on `ctx`:
+  *   - ctx.version           Current bundle build version
+- *   - ctx.preset            Active light/dark preset ('codex-pure-white' | 'codex-dark')
++ *   - document.documentElement.dataset.agySuiteTheme   Active suite theme ID
+  *   - ctx.telemetryLayout   'compact' | 'detailed'
+  *   - ctx.dict              Mutable WeakMap i18n dictionary
+  *   - ctx.metrics           Latest parsed session telemetry payload

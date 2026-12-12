@@ -93,9 +93,46 @@ class SnapshotTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Offline mode needs a ZIP for: theme'):
                 upstream.local_archives([self.snapshot()],['theme','localization'],self.lock)
 
+    def test_offline_appearance_requires_exact_bundled_modules(self):
+        source = self.root/'appearance-source'
+        source.mkdir()
+        data = b'export const THEMES = {};'
+        self.lock['appearance'] = dict(repository='example/suite',commit='a'*40,directory='src',
+            files={'themes.mjs':dict(bytes=len(data),sha256=hashlib.sha256(data).hexdigest())})
+        with mock.patch.multiple(manage, ROOT=self.root, WORK=self.root/'work', LOCK=self.lock), \
+                mock.patch('urllib.request.urlopen',side_effect=AssertionError('Network forbidden')):
+            with self.assertRaisesRegex(ValueError, 'Missing appearance-source'):
+                manage.appearance_source(offline=True)
+            module = source/'themes.mjs'
+            module.write_bytes(data)
+            self.assertEqual(manage.appearance_source(offline=True), source)
+            module.write_bytes(data.replace(b'{}', b'[]'))
+            with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+                manage.appearance_source(offline=True)
+
+
+    def test_clean_preserves_local_ledger(self):
+        work = self.root/'.work'
+        (work/'theme').mkdir(parents=True)
+        (work/'ledger.md').write_text('local')
+        (work/'theme.zip').write_bytes(b'zip')
+        with mock.patch.multiple(manage, ROOT=self.root, WORK=work):
+            manage.clean()
+        self.assertEqual(list(work.iterdir()), [work/'ledger.md'])
+
+    def test_defaults_preserve_appearance_and_optional_modules(self):
+        path = self.root/'config.json'
+        path.write_text(json.dumps({'appearancePrefs':{'appearance':'ink-wash'},
+            'modules':{'usageAnalytics':True, 'i18n':True, 'promptSuggestions':True}}))
+        manage.apply_theme_defaults(path)
+        config = json.loads(path.read_text())
+        self.assertEqual(config['appearancePrefs']['appearance'], 'ink-wash')
+        self.assertTrue(config['modules']['usageAnalytics'])
+        self.assertFalse(config['modules']['i18n'] or config['modules']['promptSuggestions'])
 
     def test_tool_bundle_excludes_old_client_but_keeps_translation_engine(self):
-        for name in ['app.asar.ready','app.asar.unpacked/native.node','extracted/dist/main.js','release-assets/old.zip']:
+        for name in ['app.asar.ready','app.asar.unpacked/native.node','extracted/dist/main.js','release-assets/old.zip',
+                     '.idea/workspace.xml','.vscode/settings.json','.github/workflows/test.yml','tests/run-all-tests.js']:
             with self.subTest(name=name):self.assertFalse(is_tool_file('localization',Path(name)))
         self.assertTrue(is_tool_file('localization',Path('localize.js')))
         self.assertTrue(is_tool_file('localization',Path('src/dictionary.js')))

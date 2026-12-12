@@ -13,20 +13,25 @@
     "archiveSha256": "0327745345ceefe91e2a52aec0a60c5fbcbbd9c3acc906e3efa9f399aa6bd10c",
     "sourceTreeSha256": "78cd00e3d1dd7cbda7b5152bb6007027b88448d0f592fdc88bea7c157c904ce3"
   },
-  "wallpapers": {
-    "repository": "onlyGuo/antigravity-language",
-    "commit": "ce4e1ccc468891bbf434484f67dd1d468ccd35c9",
-    "directory": "assets/wallpapers",
+  "targetClient": "2.40.0",
+  "appearance": {
+    "repository": "Shikasar7/antigravity-cn-theme-suite",
+    "commit": "5061c71fbadc99d60d83df2dd24bfb998ae30fd0",
+    "version": "4.1.1",
+    "directory": "theme-suite/src",
     "files": {
-      "prism-crystal.jpg": {
-        "bytes": 145638,
-        "sha256": "a79dc8b6e72eeb9fd5fc2d281186f1318d0d82ed37d33cedb05b65f6cc659e0e"
+      "themes.mjs": {
+        "bytes": 116348,
+        "sha256": "686b65e3426d6a302365a5c7596c8a3909d01cda7e4b1409b3703644f693869d"
       },
-      "rainy-glass.jpg": {
-        "bytes": 366847,
-        "sha256": "e9ac00f9e7a8af17f3e4982a35c9c90452846843cc63afa24e4485d191425bb9"
+      "optical-module.mjs": {
+        "bytes": 69480,
+        "sha256": "bbe845802e6e88104884bbbcfeb41c255a985bf7ac6e9ff7c3b0b5a072305a68"
+      },
+      "silk-waves-gl.mjs": {
+        "bytes": 22270,
+        "sha256": "aa8b8ac4fe356814f32ddda631cfee9920b58a0bda194bb078946c69fbb2925b"
       }
     }
-  },
-  "targetClient": "2.40.0"
+  }
 }

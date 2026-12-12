@@ -5,7 +5,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -18,7 +17,7 @@ LOCK = json.loads((ROOT / 'upstreams.lock.json').read_text(encoding='utf-8'))
 
 
 def run(args, cwd=None, capture=False):
-    result = subprocess.run([str(x) for x in args], cwd=cwd, check=True,
+    result = subprocess.run([str(x) for x in args], cwd=cwd, check=True, stdin=subprocess.DEVNULL,
         text=True, encoding='utf-8', errors='replace', capture_output=capture)
     return result.stdout if capture else ''
 
@@ -56,9 +55,15 @@ def prepare(kind, archives=None):
     marker = directory / '.downstream-ready'
     patches = [ROOT / 'patches' / (kind + '.patch')]
     if kind == 'theme':
-        patches.extend(ROOT / 'patches' / name for name in ('prism-crystal.patch', 'activity-view-state.patch'))
+        patches.extend(ROOT / 'patches' / name for name in ('appearance.patch', 'activity-view-state.patch'))
     signature = info['commit'] + info['sourceTreeSha256'] + ''.join(
         hashlib.sha256(patch.read_bytes()).hexdigest() for patch in patches)
+    if kind == 'theme':
+        visuals = appearance_source(offline=archives is not None)
+        builder = ROOT / 'scripts/build-appearance.mjs'
+        license_file = ROOT / 'LICENSES/antigravity-cn-theme-suite-MIT.txt'
+        signature += hashlib.sha256(builder.read_bytes() + license_file.read_bytes()
+            + json.dumps(LOCK['appearance'], sort_keys=True).encode()).hexdigest()
     if archives is not None:
         if kind not in archives:raise ValueError('Offline ZIP missing: ' + kind)
         verified_source(archives[kind], kind, LOCK)
@@ -77,6 +82,8 @@ def prepare(kind, archives=None):
         if patch.stat().st_size:
             run(['git', 'apply', '--ignore-space-change', '--ignore-whitespace', patch], cwd=directory)
     if kind == 'theme':
+        run(['node', builder, visuals, directory / 'core'])
+        shutil.copy2(license_file, directory / 'core/appearance-LICENSE.txt')
         run(['node', 'install.mjs', 'build-manifest'], cwd=directory)
     elif (directory / 'app.asar.ready').is_file() and (directory / 'tests/verify-ready-asar.js').is_file():
         refresh_localization_fixture(directory)
@@ -93,73 +100,62 @@ def check(kind, archives=None):
         run(['node', 'tests/run-all-tests.js'], cwd=source)
 
 
-def stage_theme_wallpapers(stage, offline):
-    wallpapers = LOCK['wallpapers']
-    url = f'https://raw.githubusercontent.com/{wallpapers["repository"]}/{wallpapers["commit"]}/{wallpapers["directory"]}'
-    stage_assets = stage / 'core/assets'
-    assets_copied = False
-    for filename, asset in wallpapers['files'].items():
-        cache = WORK / filename
-        bundled = ROOT / 'patched/theme/core/assets' / filename
-        source = next((path for path in (bundled, cache) if path.is_file()), None)
-        if source is not None:
-            data = source.read_bytes()
-        elif offline:
-            continue
+def appearance_source(offline=False):
+    """Verify the complete visual input set before importing any JS."""
+    suite = LOCK['appearance']
+    bundled = ROOT / 'appearance-source'
+    folder = bundled if bundled.is_dir() else WORK / 'appearance-source'
+    base = f'https://raw.githubusercontent.com/{suite["repository"]}/{suite["commit"]}/{suite["directory"]}'
+    for name, spec in suite['files'].items():
+        path = folder / name
+        if path.is_file():
+            data = path.read_bytes()
+        elif offline or folder == bundled:
+            raise ValueError('Missing appearance-source/' + name + ' (use the unpacked downstream bundle)')
         else:
-            with urllib.request.urlopen(f'{url}/{filename}', timeout=20) as response:
-                data = response.read(asset['bytes'] + 1)
-        if len(data) != asset['bytes'] or hashlib.sha256(data).hexdigest() != asset['sha256']:
-            raise ValueError('Wallpaper checksum differs from the pinned file: ' + filename)
-        if source is None:
-            cache.write_bytes(data)
-        stage_assets.mkdir(parents=True, exist_ok=True)
-        (stage_assets / filename).write_bytes(data)
-        assets_copied = True
-    if assets_copied:
-        shutil.copy2(ROOT / 'LICENSES/onlyguo-antigravity-language-MIT.txt', stage_assets / 'LICENSE.txt')
+            with urllib.request.urlopen(f'{base}/{name}', timeout=30) as response:
+                data = response.read(spec['bytes'] + 1)
+        if len(data) != spec['bytes'] or hashlib.sha256(data).hexdigest() != spec['sha256']:
+            raise ValueError('Appearance checksum mismatch: ' + name)
+        if not path.exists():
+            folder.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+    return folder
 
 
-def stage_theme(source, stage, offline=False):
+def apply_theme_defaults(config_path):
+    config = json.loads(config_path.read_text(encoding='utf-8-sig'))
+    defaults = json.loads((ROOT / 'config/theme.json').read_text(encoding='utf-8'))
+    config.setdefault('modules', {}).update(defaults.pop('modules'))
+    config.update(defaults)
+    config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2)+'\n', encoding='utf-8', newline='\n')
+
+
+def stage_theme(source, stage):
     if stage.exists():
         shutil.rmtree(stage)
     stage.mkdir()
     for name in ['core', 'user']:
         shutil.copytree(source / name, stage / name)
-    for name in ['install.mjs', 'package.json', 'LICENSE', 'SKILL.md']:
+    for name in ['install.mjs', 'package.json', 'LICENSE']:
         shutil.copy2(source / name, stage / name)
     excluded = ['core/i18n.json', 'core/runtime/60-i18n-engine.js', 'user/i18n.override.json',
         'core/daemon/prompt-suggest.mjs', 'core/runtime/70-prompt-suggestions.js', 'core/styles/40-prompt-suggestions.css']
     for name in excluded:
         (stage / name).unlink(missing_ok=True)
-    config_path = stage / 'user/config.json'
-    config = json.loads(config_path.read_text(encoding='utf-8-sig'))
-    defaults = json.loads((ROOT / 'config/theme.json').read_text(encoding='utf-8'))
-    config.update({k:v for k,v in defaults.items() if k != 'modules'})
-    config.setdefault('modules', {}).update(defaults['modules'])
-    config_path.write_text(json.dumps(config,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    stage_theme_wallpapers(stage, offline)
+    apply_theme_defaults(stage / 'user/config.json')
     run(['node', stage/'install.mjs', 'build-manifest'], cwd=stage)
     return stage
 
 
 def install_theme(archives=None):
     source = prepare('theme', archives)
-    stage = stage_theme(source, WORK / 'theme-install', offline=archives is not None)
+    stage = stage_theme(source, WORK / 'theme-install')
     target = Path.home() / '.gemini/antigravity/codex-theme'
     target.mkdir(parents=True, exist_ok=True)
     # Staging excludes translation and prediction. The installer preserves optional feature preferences.
     run(['node', '--disable-warning=ExperimentalWarning', stage/'install.mjs', 'install'], cwd=target)
-    config_path = target / 'user/config.json'
-    current = json.loads(config_path.read_text(encoding='utf-8-sig'))
-    defaults = json.loads((ROOT / 'config/theme.json').read_text(encoding='utf-8'))
-    for key,value in defaults.items():
-        if key == 'modules':
-            current.setdefault(key, {}).update(value)
-        else:
-            current[key] = value
-    current['modules']['promptSuggestions'] = False
-    config_path.write_text(json.dumps(current,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    apply_theme_defaults(target / 'user/config.json')
     print('Theme installed; plugin localization is independent; app translation and predictions disabled; prediction module excluded.')
 
 
@@ -204,7 +200,13 @@ def clean():
     if resolved.parent != ROOT.resolve() or resolved.name != '.work':
         raise RuntimeError('Refusing cleanup outside the downstream workspace')
     if WORK.exists():
-        shutil.rmtree(WORK)
+        for item in WORK.iterdir():
+            if item.is_symlink():
+                item.unlink()
+            elif item.is_dir():
+                shutil.rmtree(item)
+            elif item.suffix.lower() != '.md':
+                item.unlink()
     print('Removed temporary upstream sources, downloads and build outputs.')
 
 
@@ -282,7 +284,7 @@ if __name__ == '__main__':
     if args.command == 'package-release':kinds=list(KINDS)
     archives = local_archives(args.upstream_zip, kinds, LOCK) if args.upstream_zip else None
     if args.command in ['prepare','check']:
-        for kind in (['theme','localization'] if args.kind=='all' else [args.kind]):
+        for kind in kinds:
             (prepare if args.command=='prepare' else check)(kind, archives)
     elif args.command=='snapshot':
         for kind in kinds:print(snapshot(kind, WORK, LOCK, args.output_dir, archives))

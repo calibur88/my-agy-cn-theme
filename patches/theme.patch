@@ -3630,3 +3630,46 @@
  
    insertStepRow(db, 1, 14, 3, { metadata: buildStepTimestampMeta(1700005000) });
    insertStepRow(db, 2, 15, 3, { metadata: buildStepTimestampMeta(1700005001) });
+--- a/tests/cdp-target-backoff.test.mjs
++++ b/tests/cdp-target-backoff.test.mjs
+@@ -784,7 +784,7 @@
+   assert.equal(isColdStartTriggerFile('TransportSecurity'), false);
+ });
+ 
+-test('Idle watchDir triggers immediate cold-start probe on SingletonLock/DevToolsActivePort with cooldown and clean close (Issue #33)', async () => {
++test('Idle watchDir triggers immediate cold-start probe on SingletonLock/DevToolsActivePort with cooldown and clean close (Issue #33)', async (t) => {
+   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-idle-watch-'));
+   const mockWatch = createMockWatchDir();
+   let manager = null;
+@@ -845,22 +845,23 @@
+     assert.equal(relaunchProbes, 1, 'DIPS-wal noise must be ignored by idle launch watcher');
+ 
+     // Cold-start SingletonLock creation must trigger an immediate discovery probe
+-    const lockEmittedAt = Date.now();
+-    mockWatch.emit('rename', 'SingletonLock', tmpDir);
++    // Pin only the synchronous watcher event, leaving waitUntil and timers on real time.
++    const emitAt = (filename, elapsedMs) => {
++      const clock = t.mock.method(Date, 'now', () => 10000 + elapsedMs);
++      try { mockWatch.emit('rename', filename, tmpDir); }
++      finally { clock.mock.restore(); }
++    };
++    emitAt('SingletonLock', 0);
+     await waitUntil(() => relaunchProbes === 2, 300);
+     assert.equal(relaunchProbes, 2, 'SingletonLock creation must trigger immediate cold-start relaunch probe');
+ 
+     // Cooldown assertion: immediate DevToolsActivePort event within launchWatchCooldownMs (25ms) is suppressed
+-    mockWatch.emit('rename', 'DevToolsActivePort', tmpDir);
++    emitAt('DevToolsActivePort', 24);
+     await new Promise((r) => setTimeout(r, 7));
+     assert.equal(relaunchProbes, 2, 'Events inside launchWatchCooldownMs must be throttled');
+ 
+     // Once cooldown elapses, DevToolsActivePort event triggers a fresh discovery probe
+-    const remainingCooldownMs = Math.max(0, 26 - (Date.now() - lockEmittedAt));
+-    if (remainingCooldownMs > 0) {
+-      await new Promise((r) => setTimeout(r, remainingCooldownMs));
+-    }
+-    mockWatch.emit('rename', 'DevToolsActivePort', tmpDir);
++    emitAt('DevToolsActivePort', 26);
+     await waitUntil(() => relaunchProbes === 3, 300);
+     assert.equal(relaunchProbes, 3, 'DevToolsActivePort event after cooldown must trigger cold-start probe');
+ 

@@ -1,13 +1,14 @@
 # 下游维护约定
 
-- 内部简称 `antigravity-theme` 指素材参考仓 `onlyGuo/antigravity-language`，`ceodex-ui` 指当前使用的 Codex 主题插件 `nkjDSLcvanv/antigravity-codex-theme` 及其下游界面实现。
+- 主题与背景统一取自 `Shikasar7/antigravity-cn-theme-suite`，仅构建其视觉模块，`ceodex-ui` 指当前使用的 Codex 主题插件 `nkjDSLcvanv/antigravity-codex-theme` 及其下游界面实现。
 - 本仓库是独立下游，不是整份上游镜像。不提交上游源码、截图、依赖包或客户端归档。
-- 三个上游的固定提交记在 `upstreams.lock.json`。主题与汉化锁定源码树和下载包的 SHA-256，壁纸按文件锁定大小和 SHA-256。差异保存在 `patches/`，构建与安装通过 `scripts/manage.py`。
+- 三个上游的固定提交记在 `upstreams.lock.json`。主题与汉化锁定源码树和下载包的 SHA-256，外观模块按文件锁定大小和 SHA-256。差异保存在 `patches/`，构建与安装通过 `scripts/manage.py`。
 - 未打补丁源码快照仅存放临时目录或 Release 附件；不提交 ZIP 或解压源码。快照剔除所有 .git，离线恢复按锁文件 sourceTreeSha256 校验。
-- 版本发布随附两份 `upstream-source-<短提交>.zip`、独立 `downstream-patched` 工具包、清单和 `SHA256SUMS`。主题与汉化各保留一份源码快照，第三方壁纸及许可随工具包提供。已发布快照不覆盖，内容变更使用新版本。
+- 版本发布随附两份 `upstream-source-<短提交>.zip`、独立 `downstream-patched` 工具包、清单和 `SHA256SUMS`。主题与汉化各保留一份源码快照，第三方外观模块及许可随工具包提供。已发布快照不覆盖，内容变更使用新版本。
 - 当前为上游对接维护阶段：普通仓库提交只运行 CI，不自动滚动版本或发布。Release 必须手动触发 workflow_dispatch；上游更新后，先核验更新内容并合并个人补丁，再发布对应版本。
 - 只有明确确认上游失效并完全转为自主维护后，才改为随本仓库提交自主滚动版本号和发布；届时取消上游快照备份步骤，直接打包本仓库。不得因一次联网失败自行切换维护阶段。
 - “插件汉化”仅控制插件自己的设置、额度、状态提示。本体汉化由社区汉化引擎单独构建；插件 modules.i18n 保持 false。
+- 同一窗口只使用 Codex 插件承载主题、活动视图和官方额度。不要叠加外观套件的安装器、运行时、汉化、遥测、会话树或自动更新。Windows 不注册主题登录或开机自启。
 - 排除输入预测：不部署预测引擎、运行时或样式，并隐藏对应设置项；modules.promptSuggestions 保持 false，避免生成预测会话。
 - 不捏造额度：显示本地官方数据，未提供的周期标记无数据。
 - 新客户端适配必须从当前官方 app.asar 提取，核验版本、补丁命中、归档完整性与外置依赖，再备份安装。
