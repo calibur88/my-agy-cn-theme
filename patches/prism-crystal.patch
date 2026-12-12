@@ -1,6 +1,6 @@
 --- a/core/daemon/cdp-bridge.mjs
 +++ b/core/daemon/cdp-bridge.mjs
-@@ -915,6 +915,7 @@ export function createCdpManager({
+@@ -929,6 +929,7 @@ export function createCdpManager({
            if (!isSwarmIframe) {
              await send('Target.setDiscoverTargets', { discover: true }).catch(() => {});
              await send('Runtime.addBinding', { name: '__agRequestMetrics' });
@@ -8,7 +8,7 @@
              await send('Runtime.addBinding', { name: '__agSyncHostThemeMode' });
              await send('Runtime.addBinding', { name: '__agRequestPromptSuggestion' });
              await send('Runtime.addBinding', { name: '__agRequestActivityPreviews' });
-@@ -952,6 +953,25 @@ export function createCdpManager({
+@@ -966,6 +967,25 @@ export function createCdpManager({
                cb(msg);
                return;
              }
@@ -34,7 +34,7 @@
              if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === '__agRequestMetrics') {
                const nextIds = parseCascadeIdList(msg.params.payload);
                activeCascadeIds = nextIds;
-@@ -1355,11 +1375,18 @@ export function createCdpManager({
+@@ -1384,11 +1404,18 @@ export function createCdpManager({
                    }
                    const patchKeys = Object.keys(patch || {});
                    const isActivityPrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'activityView';

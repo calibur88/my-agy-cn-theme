@@ -15,7 +15,7 @@ Antigravity 的个人独立下游：Codex 外观、插件增强与客户端中�
 - 两套主题共用「主题壁纸」和「项目列表折叠」，分别保存「界面特效」。折叠作用于原生项目栏，打开活动视图时原生项目栏会隐藏。黑曜深色可使用雨夜窗棂和银灰反光，日光水晶可使用冰晶壁纸和浅色折光。Windows 上按 `Ctrl+Alt+Shift+U` 打开画廊，按 `Ctrl+Alt+Z` 进入禅意模式。右上角「退出禅意模式」和 `Esc` 均可退出。
 - 输入预测模块与对应设置项已移除，避免生成预测会话。
 - 侧栏活动视图和本地用量分析随插件提供，默认关闭。启用活动视图后，手动打开或关闭的状态会在下次启动时恢复。两项功能使用同一个「插件汉化」开关。
-- 目前目标客户端 **2.39.0**，本体汉化从匹配的官方原版归档构建。
+- 目前目标客户端 **2.40.0**，本体汉化从匹配的官方原版归档构建。
 
 ## 使用
 
@@ -45,13 +45,15 @@ python scripts/manage.py clean
 
 插件安装到 `~/.gemini/antigravity/codex-theme`。客户端原版备份保存在其 resources 目录。恢复本体时退出客户端，用同版本备份还原 `app.asar`。
 
+Windows 上下游安装器在当前会话启动主题进程，不注册登录或开机自启。重新登录 Windows 后，需要主题时可通过 `node "$env:USERPROFILE/.gemini/antigravity/codex-theme/install.mjs" relaunch` 手动启动带主题的 Antigravity。该命令会检查活动中的任务。
+
 ## 源码时间胶囊
 
 手动触发 Release 工作流并指定已有 `v*` 标签后，流程将主题插件和本体汉化的两份**未打补丁源码 ZIP**、含壁纸的定制工具包、发布清单及校验文件上传到 GitHub Release。快照剔除 `.git`，按锁文件校验完整提交及源码树。主分支推送触发 CI。
 
 ```powershell
 python scripts/manage.py snapshot
-python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-92edef61542c.zip"
+python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-800235239856.zip"
 ```
 
 将 `./example-backups/` 换成实际存放快照的目录。指定本地 ZIP 后使用离线模式，同时恢复主题和汉化时可重复传入 `--upstream-zip`。附件、壁纸和离线构建说明见 [源码快照与离线恢复](docs/source-snapshots.md)。

@@ -1,6 +1,6 @@
 --- a/core/daemon/cdp-bridge.mjs
 +++ b/core/daemon/cdp-bridge.mjs
-@@ -1298,8 +1298,6 @@ export function createCdpManager({
+@@ -1327,8 +1327,6 @@ export function createCdpManager({
                      enabled: activeConfig.enabled,
                      telemetryLayout: activeConfig.telemetryLayout,
                      telemetryCacheMode: activeConfig.telemetryCacheMode,
@@ -9,7 +9,7 @@
                      activityView: activeConfig.activityView,
                      fonts: Object.assign({ mode: 'global', global: '', ui: '', chat: '', code: '' }, activeConfig.fonts || {}),
                      promptSuggestionModel: activeConfig.promptSuggestionModel,
-@@ -1386,8 +1384,6 @@ export function createCdpManager({
+@@ -1415,8 +1413,6 @@ export function createCdpManager({
                      enabled: activeConfig.enabled,
                      telemetryLayout: activeConfig.telemetryLayout,
                      telemetryCacheMode: activeConfig.telemetryCacheMode,
@@ -136,6 +136,40 @@
          activityView,
          fonts,
          contextLimit,
+--- a/core/installer/service.mjs
++++ b/core/installer/service.mjs
+@@ -639,7 +639,7 @@ export function restartSystemService(targetDir, realDaemon, wrapperDaemon, optio
+     ctx.d.stopRunningDaemonProcesses ||
+     ((extra = {}) => stopRunningDaemonProcesses({ ...options, ...extra }));
+ 
+-  stopActiveSystemServiceFn();
++  if (ctx.platform !== 'win32' || options.windowsAutostart !== false) stopActiveSystemServiceFn();
+   stopRunningDaemonProcessesFn();
+   if (ctx.platform === 'darwin') {
+     const uid = typeof ctx.getuidImpl === 'function' ? ctx.getuidImpl() : 501;
+@@ -665,13 +665,15 @@ export function restartSystemService(targetDir, realDaemon, wrapperDaemon, optio
+     } catch {}
+   } else if (ctx.platform === 'win32') {
+     let restartedViaTask = false;
+-    try {
+-      const r = ctx.spawnSyncImpl('schtasks', ['/Run', '/TN', SERVICE_IDS.winTaskName], {
+-        stdio: 'ignore',
+-        windowsHide: true
+-      });
+-      restartedViaTask = r?.status === 0;
+-    } catch {}
++    if (options.windowsAutostart !== false) {
++      try {
++        const r = ctx.spawnSyncImpl('schtasks', ['/Run', '/TN', SERVICE_IDS.winTaskName], {
++          stdio: 'ignore',
++          windowsHide: true
++        });
++        restartedViaTask = r?.status === 0;
++      } catch {}
++    }
+     if (!restartedViaTask) {
+       try {
+         const child = ctx.spawnImpl(
 --- a/core/runtime/00-head.js
 +++ b/core/runtime/00-head.js
 @@ -29,7 +29,7 @@
@@ -723,7 +757,7 @@
              } catch {
 --- a/core/runtime/65-activity-view.js
 +++ b/core/runtime/65-activity-view.js
-@@ -587,7 +587,7 @@
+@@ -593,7 +593,7 @@
        }
  
        function isZhUi() {
@@ -754,7 +788,7 @@
        if (openRequested) nav.click();
 --- a/core/runtime/70-prompt-suggestions.js
 +++ b/core/runtime/70-prompt-suggestions.js
-@@ -1023,7 +1023,7 @@
+@@ -1381,7 +1381,7 @@
              const kbd = document.createElement('kbd');
              kbd.className = 'ag-prompt-ghost-kbd';
              kbd.textContent = 'Tab';
@@ -1679,11 +1713,49 @@
    }
    if (
      !fs.existsSync(path.join(targetCore, 'runtime', '70-prompt-suggestions.js')) ||
+@@ -354,9 +349,14 @@ async function runInstall() {
+     { encoding: 'utf8', mode: 0o755 }
+   );
+ 
+-  const serviceInfo = registerSystemService(targetDir, wrapperDaemon);
++  const windowsManualStart = process.platform === 'win32';
++  const serviceInfo = windowsManualStart
++    ? { platform: 'win32', autostartMethod: 'disabled' }
++    : registerSystemService(targetDir, wrapperDaemon);
+ 
+-  if (!serviceInfo?.restartedInPlace) {
++  if (windowsManualStart) {
++    restartSystemService(targetDir, realDaemon, wrapperDaemon, { windowsAutostart: false });
++  } else if (!serviceInfo?.restartedInPlace) {
+     spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', realDaemon, '--once'], {
+       stdio: 'inherit'
+     });
+@@ -410,6 +410,11 @@ async function runRelaunch() {
+   if (res.exitCode !== 0) {
+     process.exit(res.exitCode);
+   }
++  if (process.platform === 'win32') {
++    const realDaemon = path.join(targetDir, 'core', 'daemon.mjs');
++    const wrapperDaemon = path.join(os.homedir(), '.gemini', 'antigravity', 'scripts', SERVICE_IDS.wrapperFileName);
++    restartSystemService(targetDir, realDaemon, wrapperDaemon, { windowsAutostart: false });
++  }
+ }
+ 
+ async function runVerify() {
+@@ -478,7 +483,7 @@ async function runRollback() {
+ 
+   const realDaemon = path.join(targetCore, 'daemon.mjs');
+   const wrapperDaemon = path.join(os.homedir(), '.gemini', 'antigravity', 'scripts', SERVICE_IDS.wrapperFileName);
+-  restartSystemService(targetDir, realDaemon, wrapperDaemon);
++  restartSystemService(targetDir, realDaemon, wrapperDaemon, { windowsAutostart: false });
+ 
+   spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', realDaemon, '--once'], {
+     stdio: 'inherit'
 --- a/tests/prompt-suggestions.test.mjs
 +++ b/tests/prompt-suggestions.test.mjs
-@@ -3187,3 +3187,13 @@ test('backend suggestion cache is keyed by model so switching promptSuggestionMo
-   engine.stop({ terminateAll: true });
-   spawned[1].finishExit(0, 'SIGTERM');
+@@ -3666,3 +3666,13 @@ test('frontend pre-warms on submit/generation and catches <280ms fast edges, in-
+ 
+   for (const fn of h.window.__ag_cleanup_fns) fn();
  });
 +
 +test('plugin Chinese hint works while app localization stays disabled', () => {
@@ -1709,17 +1781,225 @@
 +}
 --- a/tests/quota-ui.test.mjs
 +++ b/tests/quota-ui.test.mjs
-@@ -74,9 +74,6 @@ function loadQuotaHelpers() {
-       matchActiveQuotaGroupIndex,
-       classifyQuotaLevel,
-       computeQuotaSegments,
--      computeQuotaDotLevels,
--      normalizeQuotaStyle,
--      normalizeQuotaOtherStyle,
-       formatQuotaCountdownLabel,
-       formatQuotaModelShort,
-       formatQuotaCountdown,
-@@ -303,17 +300,25 @@ test('formatQuotaCountdown and formatQuotaResetDetail format 4:43, 0:09, 4d, and
+@@ -5,12 +5,216 @@ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import fs from 'node:fs';
+ import path from 'node:path';
++import vm from 'node:vm';
+ import { fileURLToPath } from 'node:url';
+ import { sanitizeConfigPatch } from '../core/daemon/paths.mjs';
+-import { SAMPLE_QUOTA_RESPONSE, loadQuotaHelpers, createQuotaUiHarness } from './helpers/quota-vm-harness.mjs';
+ 
+ const __dirname = path.dirname(fileURLToPath(import.meta.url));
+ const ROOT_DIR = path.resolve(__dirname, '..');
++const RUNTIME_DIR = path.join(ROOT_DIR, 'core', 'runtime');
++
++const SAMPLE_QUOTA_RESPONSE = {
++  response: {
++    groups: [
++      {
++        displayName: 'Gemini Models',
++        description:
++          'Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Hydrogen, Orchestrator (Neon), Gemini 3.8 Flash',
++        buckets: [
++          {
++            bucketId: 'gemini-weekly',
++            window: 'weekly',
++            remaining: { case: 'remainingFraction', value: 0.8827 },
++            resetTime: { seconds: '1796089143', nanos: 0 },
++            disabled: false
++          },
++          {
++            bucketId: 'gemini-5h',
++            window: '5h',
++            remaining: { case: 'remainingFraction', value: 1 },
++            resetTime: { seconds: '1795631635' }
++          }
++        ]
++      },
++      {
++        displayName: 'Claude and GPT models',
++        description: 'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5, GPT-OSS 120B',
++        buckets: [
++          {
++            bucketId: '3p-weekly',
++            window: 'weekly',
++            remaining: { case: 'remainingFraction', value: 0.51 },
++            resetTime: { seconds: '1796014353', nanos: 0 },
++            disabled: false
++          },
++          {
++            bucketId: '3p-5h',
++            window: '5h',
++            remaining: { case: 'remainingFraction', value: 0.9 },
++            resetTime: { seconds: '1795631013', nanos: 0 },
++            disabled: false
++          }
++        ]
++      }
++    ]
++  }
++};
++
++function loadQuotaHelpers() {
++  const probeSrc = fs.readFileSync(path.join(RUNTIME_DIR, '30-antigravity-probe.js'), 'utf8');
++  const quotaSrc = fs.readFileSync(path.join(RUNTIME_DIR, '55-quota-ui.js'), 'utf8');
++  const sandbox = { console, Date, Math, Number, String, Array, Object, Boolean };
++  vm.createContext(sandbox);
++  vm.runInContext(
++    `${probeSrc}\n${quotaSrc}\nglobalThis.__exports = {
++      parseQuotaResetMs,
++      parseQuotaSummary,
++      formatShortPoolLabel,
++      formatPoolTitle,
++      matchActiveQuotaGroupIndex,
++      classifyQuotaLevel,
++      computeQuotaSegments,
++      formatQuotaCountdownLabel,
++      formatQuotaModelShort,
++      formatQuotaCountdown,
++      formatQuotaResetDetail,
++      hasExpiredQuotaBucket
++    };`,
++    sandbox
++  );
++  return sandbox.__exports;
++}
++
++class FakeElement {
++  constructor(tag, attrs = {}) {
++    this.nodeType = 1;
++    this.tagName = String(tag || 'DIV').toUpperCase();
++    this.id = attrs.id || '';
++    this.className = attrs.className || '';
++    this.attrs = new Map(Object.entries(attrs));
++    this.children = [];
++    this.parentElement = null;
++    this.parentNode = null;
++    this.style = {};
++    this.innerHTML = '';
++    this.textContent = attrs.textContent || '';
++    this.innerText = attrs.textContent || '';
++    this._listeners = new Map();
++    this.classList = {
++      add: (c) => {
++        const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
++        s.add(c);
++        this.className = Array.from(s).join(' ');
++      },
++      remove: (c) => {
++        this.className = String(this.className || '')
++          .split(/\s+/)
++          .filter((x) => x && x !== c)
++          .join(' ');
++      },
++      contains: (c) =>
++        String(this.className || '')
++          .split(/\s+/)
++          .includes(c)
++    };
++  }
++  get isConnected() {
++    let cur = this;
++    while (cur) {
++      if (cur._isRoot) return true;
++      cur = cur.parentElement;
++    }
++    return false;
++  }
++  get nextElementSibling() {
++    if (!this.parentElement) return null;
++    const idx = this.parentElement.children.indexOf(this);
++    return idx >= 0 && idx + 1 < this.parentElement.children.length ? this.parentElement.children[idx + 1] : null;
++  }
++  appendChild(ch) {
++    if (ch.parentElement) ch.parentElement.removeChild(ch);
++    ch.parentElement = this;
++    ch.parentNode = this;
++    this.children.push(ch);
++    return ch;
++  }
++  insertBefore(ch, ref) {
++    if (ch.parentElement) ch.parentElement.removeChild(ch);
++    ch.parentElement = this;
++    ch.parentNode = this;
++    const idx = ref ? this.children.indexOf(ref) : -1;
++    if (idx === -1) this.children.push(ch);
++    else this.children.splice(idx, 0, ch);
++    return ch;
++  }
++  removeChild(ch) {
++    const idx = this.children.indexOf(ch);
++    if (idx !== -1) this.children.splice(idx, 1);
++    ch.parentElement = null;
++    ch.parentNode = null;
++    return ch;
++  }
++  remove() {
++    if (this.parentElement) this.parentElement.removeChild(this);
++  }
++  setAttribute(k, v) {
++    const val = String(v);
++    this.attrs.set(k, val);
++    if (k === 'id') this.id = val;
++    if (k === 'class') this.className = val;
++  }
++  getAttribute(k) {
++    if (k === 'id') return this.id || null;
++    if (k === 'class') return this.className || null;
++    return this.attrs.has(k) ? this.attrs.get(k) : null;
++  }
++  hasAttribute(k) {
++    return this.getAttribute(k) !== null;
++  }
++  removeAttribute(k) {
++    this.attrs.delete(k);
++  }
++  addEventListener(type, fn) {
++    if (!this._listeners.has(type)) this._listeners.set(type, []);
++    this._listeners.get(type).push(fn);
++  }
++  removeEventListener(type, fn) {
++    const arr = this._listeners.get(type);
++    if (!arr) return;
++    const i = arr.indexOf(fn);
++    if (i !== -1) arr.splice(i, 1);
++  }
++  dispatch(type) {
++    for (const fn of this._listeners.get(type) || []) fn();
++  }
++  getBoundingClientRect() {
++    return { width: 240, height: 74, left: 8, top: 760, right: 248, bottom: 834 };
++  }
++  matches(sel) {
++    if (sel === 'body *') return true;
++    if (sel.startsWith('#')) return this.id === sel.slice(1);
++    if (sel.startsWith('.')) return this.classList.contains(sel.slice(1));
++    const m = sel.match(/^\[([^=\]]+)(?:=["']?([^"'\]]+)["']?)?\]$/);
++    if (m) {
++      return m[2] === undefined ? this.hasAttribute(m[1]) : this.getAttribute(m[1]) === m[2];
++    }
++    return false;
++  }
++  querySelectorAll(sel) {
++    const out = [];
++    const visit = (node) => {
++      for (const ch of node.children) {
++        if (ch.matches(sel)) out.push(ch);
++        visit(ch);
++      }
++    };
++    visit(this);
++    return out;
++  }
++  querySelector(sel) {
++    return this.querySelectorAll(sel)[0] || null;
++  }
++}
+ 
+ test('parseQuotaSummary parses string/BigInt resetTime.seconds, retains disabled buckets with metadata, skips non-fraction buckets, and supports >2 pools', () => {
+   const h = loadQuotaHelpers();
+@@ -96,17 +300,25 @@ test('formatQuotaCountdown and formatQuotaResetDetail format 4:43, 0:09, 4d, and
    assert.equal(h.formatQuotaCountdown(baseNow + 5 * 3600000, 1, baseNow), '—');
    assert.equal(h.formatQuotaCountdown(null, 0.5, baseNow), '—');
  
@@ -1748,7 +2028,7 @@
    const h = loadQuotaHelpers();
  
    assert.equal(h.classifyQuotaLevel(31), 'ok');
-@@ -327,17 +332,6 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
+@@ -120,17 +332,6 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
    assert.deepEqual(Array.from(h.computeQuotaSegments(0)), [0, 0, 0, 0, 0]);
    assert.deepEqual(Array.from(h.computeQuotaSegments(10)), [50, 0, 0, 0, 0]);
  
@@ -1766,7 +2046,7 @@
    assert.equal(h.formatQuotaModelShort('Claude Opus 5.5 (High)'), 'Opus 5.5');
    assert.equal(h.formatQuotaModelShort('Gemini 3.8 Flash (Low)'), '3.8 Flash');
    assert.equal(
-@@ -355,12 +349,11 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
+@@ -148,12 +349,11 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
    assert.equal(h.formatQuotaModelShort('Orchestrator (Neon)'), 'Orch·Neon');
    assert.equal(h.formatQuotaModelShort('Orchestrator'), 'Orchestrator');
    const baseNow = new Date(2026, 10, 26, 8, 0, 0).getTime(); // Thu Nov 26 2026 08:00 local
@@ -1782,7 +2062,7 @@
  
    // hasExpiredQuotaBucket ignores 100% full buckets with stale resetMs, flags <100% buckets past resetMs
    assert.equal(
-@@ -404,32 +397,18 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
+@@ -197,59 +397,140 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
    );
  });
  
@@ -1825,7 +2105,124 @@
  });
  
  test('Assembled quota runtime mounts before settings-button, paints cache + refreshes live, switches pool on model change, and cleans up timers/tap', async () => {
-@@ -546,9 +525,12 @@ test('Assembled quota runtime mounts before settings-button, paints cache + refr
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const head = new FakeElement('HEAD');
++  head._isRoot = true;
++
++  const sidebarBottom = new FakeElement('DIV', { className: 'flex flex-col gap-px pt-2 px-2' });
++  const settingsBtn = new FakeElement('BUTTON', { 'data-testid': 'settings-button', textContent: 'Settings' });
++  sidebarBottom.appendChild(settingsBtn);
++  body.appendChild(sidebarBottom);
++
++  const modelTrigger = new FakeElement('BUTTON', {
++    'data-testid': 'model-selector-trigger',
++    'aria-label': 'Model: Claude Opus 5.5 (High)',
++    textContent: 'Claude Opus 5.5 (High)'
++  });
++  body.appendChild(modelTrigger);
++  const metricsTt = new FakeElement('DIV', { id: 'ag-live-metrics-tooltip' });
++  body.appendChild(metricsTt);
++
+   const fetchCalls = [];
+   const origRetrieve = async function (forceRefresh) {
+     fetchCalls.push(forceRefresh);
+     return SAMPLE_QUOTA_RESPONSE;
+   };
+-  const h = await createQuotaUiHarness({
+-    modelLabel: 'Claude Opus 5.5 (High)',
+-    withMetricsTooltip: true,
+-    retrieveQuota: origRetrieve,
+-    userConfig: { modules: { i18n: true, quota: true } }
+-  });
+-  const { sandbox, document: fakeDoc, sidebar: sidebarBottom, settingsBtn, modelTrigger, metricsTt, fakeService, intervals } = h;
++  const fakeService = {
++    retrieveUserQuotaSummary: origRetrieve
++  };
++  sidebarBottom.__reactFiber$test = {
++    memoizedProps: { value: { core: { cloudCodeService: fakeService } } },
++    return: null
++  };
++
++  const intervals = new Map();
++  let nextTimerId = 1;
++  let observerCb = null;
++
++  const fakeDoc = {
++    head,
++    body,
++    hidden: false,
++    documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener() {},
++    removeEventListener() {}
++  };
++
++  const sandbox = {
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.4.0-test',
++      platform: 'darwin',
++      enabled: true,
++      cssText: '',
++      customCss: '',
++      themeVars: {},
++      i18nDict: {},
++      modules: { theme: false, i18n: true, metrics: true, quota: true, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {},
++      userConfig: { modules: { i18n: true, quota: true } },
++      customJs: ''
++    },
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'MacIntel', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    innerWidth: 1280,
++    innerHeight: 900,
++    document: fakeDoc,
++    addEventListener() {},
++    removeEventListener() {},
++    setInterval(fn, ms) {
++      const id = nextTimerId++;
++      intervals.set(id, { fn, ms });
++      return id;
++    },
++    clearInterval(id) {
++      intervals.delete(id);
++    },
++    setTimeout(fn) {
++      fn();
++      return nextTimerId++;
++    },
++    clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class {
++      constructor(cb) {
++        observerCb = cb;
++      }
++      observe() {}
++      disconnect() {}
++    },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++  await new Promise((r) => setImmediate(r));
+ 
+   assert.deepEqual(fetchCalls, [false, true], 'Must paint from cache (false) then immediately pull live quota (true)');
+   assert.notEqual(fakeService.retrieveUserQuotaSummary, origRetrieve, 'Passive service tap should be installed while mounted');
+-  const quotaEl = h.getQuotaEl();
++  const quotaEl = fakeDoc.getElementById('ag-quota');
+   assert.ok(quotaEl, '#ag-quota should mount');
+   assert.equal(quotaEl.parentElement, sidebarBottom);
    assert.equal(quotaEl.nextElementSibling, settingsBtn, '#ag-quota must sit right before settings-button');
    assert.ok(quotaEl.innerHTML.includes('Gemini'), 'Secondary pool mini row should show Gemini when Claude is active');
    assert.ok(quotaEl.innerHTML.includes('>5h<') && quotaEl.innerHTML.includes('>7d<'), 'Windows must be labelled 5h / 7d');
@@ -1838,9 +2235,12 @@
    const foot = metricsTt.querySelector('.ag-quota-tt');
    assert.ok(foot && foot.innerHTML.includes('Claude·GPT') && foot.innerHTML.includes('>7d<'), 'Telemetry panel footer shows active pool quota');
  
-@@ -558,48 +540,19 @@ test('Assembled quota runtime mounts before settings-button, paints cache + refr
+@@ -257,54 +538,25 @@ test('Assembled quota runtime mounts before settings-button, paints cache + refr
+   modelTrigger.setAttribute('aria-label', 'Model: Gemini 3.8 Flash (Low)');
+   modelTrigger.textContent = 'Gemini 3.8 Flash (Low)';
    modelTrigger.innerText = 'Gemini 3.8 Flash (Low)';
-   if (observerCb) observerCb();
+-  h.triggerObserver();
++  if (observerCb) observerCb();
    assert.equal(fetchCalls.length, 2, 'Model change must NOT refetch quota API');
 +  assert.ok(quotaEl.innerHTML.indexOf('>7d<') < quotaEl.innerHTML.indexOf('>5h<'), 'Active Gemini also shows weekly quota before five-hour quota');
    assert.ok(quotaEl.innerHTML.includes('Claude·GPT'), 'Secondary pool mini row should switch to Claude·GPT');
@@ -1894,33 +2294,433 @@
  
    // Cleanup removes DOM nodes, restores service tap, and clears all intervals
    assert.ok(intervals.size >= 2, 'Fetch and countdown timers should be active while mounted');
-@@ -999,10 +952,9 @@ test('quotaSidebar=false keeps the telemetry panel footer but never mounts the s
+-  h.cleanup();
++  for (const fn of sandbox.__ag_cleanup_fns) fn();
+   assert.equal(intervals.size, 0, 'Cleanup must clear all intervals with zero leaks');
+   assert.equal(fakeService.retrieveUserQuotaSummary, origRetrieve, 'Cleanup must restore original retrieveUserQuotaSummary');
+   assert.equal(fakeDoc.getElementById('ag-quota'), null);
+@@ -312,7 +564,19 @@ test('Assembled quota runtime mounts before settings-button, paints cache + refr
+ });
+ 
+ test('Quota freshness: startup live refresh, passive native tap, window.focus wake, expired reset tick, and click-to-refresh', async () => {
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++
+   let fakeNow = new Date(2026, 10, 26, 15, 0, 0).getTime();
++  class FakeDate extends Date {
++    constructor(...args) {
++      super(...(args.length === 0 ? [fakeNow] : args));
++    }
++    static now() {
++      return fakeNow;
++    }
++  }
++
+   function makeQuotaResponse(fiveHourFrac, weeklyFrac, fiveHourResetMs, weeklyResetMs) {
+     return {
+       response: {
+@@ -342,6 +606,23 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+     };
+   }
+ 
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const head = new FakeElement('HEAD');
++  head._isRoot = true;
++  const sidebarBottom = new FakeElement('DIV');
++  const settingsBtn = new FakeElement('BUTTON', { 'data-testid': 'settings-button' });
++  sidebarBottom.appendChild(settingsBtn);
++  body.appendChild(sidebarBottom);
++  const modelTrigger = new FakeElement('BUTTON', {
++    'data-testid': 'model-selector-trigger',
++    'aria-label': 'Model: Gemini 4 Neon Extra High',
++    textContent: 'Gemini 4 Neon Extra High'
++  });
++  body.appendChild(modelTrigger);
++  const metricsTt = new FakeElement('DIV', { id: 'ag-live-metrics-tooltip' });
++  body.appendChild(metricsTt);
++
+   let nextCacheRes = makeQuotaResponse(0.71, 0.8, fakeNow - 60000, fakeNow + 86400000);
+   let nextLiveRes = makeQuotaResponse(0.98, 1.0, fakeNow + 4 * 3600000, fakeNow + 6 * 86400000);
+   const fetchCalls = [];
+@@ -349,38 +630,117 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+     fetchCalls.push(Boolean(forceRefresh));
+     return forceRefresh ? nextLiveRes : nextCacheRes;
+   };
+-  const h = await createQuotaUiHarness({
+-    getNow: () => fakeNow,
+-    modelLabel: 'Gemini 4 Neon Extra High',
+-    withMetricsTooltip: true,
+-    retrieveQuota: origRetrieve,
+-    userConfig: { modules: { i18n: true, quota: true } }
+-  });
+-  const { metricsTt, fakeService, intervals, docListeners, winListeners } = h;
++  const fakeService = { retrieveUserQuotaSummary: origRetrieve };
++  sidebarBottom.__reactFiber$test = {
++    memoizedProps: { value: { core: { cloudCodeService: fakeService } } },
++    return: null
++  };
++
++  const intervals = new Map();
++  let nextTimerId = 1;
++  const docListeners = new Map();
++  const winListeners = new Map();
++  const addL = (map, t, fn) => {
++    if (!map.has(t)) map.set(t, []);
++    map.get(t).push(fn);
++  };
++  const remL = (map, t, fn) => {
++    const arr = map.get(t);
++    if (!arr) return;
++    const i = arr.indexOf(fn);
++    if (i !== -1) arr.splice(i, 1);
++  };
++  const fire = (map, t) => {
++    for (const fn of [...(map.get(t) || [])]) fn();
++  };
+ 
+-  const quotaEl = h.getQuotaEl();
++  const fakeDoc = {
++    head,
++    body,
++    hidden: false,
++    documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener: (t, fn) => addL(docListeners, t, fn),
++    removeEventListener: (t, fn) => remL(docListeners, t, fn)
++  };
++
++  const sandbox = {
++    Date: FakeDate,
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.4.0-test',
++      platform: 'darwin',
++      enabled: true,
++      cssText: '',
++      customCss: '',
++      themeVars: {},
++      i18nDict: {},
++      modules: { theme: false, i18n: true, metrics: true, quota: true, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {},
++      userConfig: { modules: { i18n: true, quota: true } },
++      customJs: ''
++    },
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'MacIntel', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    innerWidth: 1280,
++    innerHeight: 900,
++    document: fakeDoc,
++    addEventListener: (t, fn) => addL(winListeners, t, fn),
++    removeEventListener: (t, fn) => remL(winListeners, t, fn),
++    setInterval(fn, ms) {
++      const id = nextTimerId++;
++      intervals.set(id, { fn, ms });
++      return id;
++    },
++    clearInterval(id) {
++      intervals.delete(id);
++    },
++    setTimeout(fn) {
++      fn();
++      return nextTimerId++;
++    },
++    clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class {
++      observe() {}
++      disconnect() {}
++    },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++  await new Promise((r) => setImmediate(r));
++
++  const quotaEl = fakeDoc.getElementById('ag-quota');
+   assert.deepEqual(fetchCalls, [false, true], 'Startup paints stale cache then pulls live quota immediately');
+   assert.ok(quotaEl.innerHTML.includes('98<small>%</small>'), 'DOM should immediately show fresh 98% instead of stale 71%');
+ 
+   // Passive tap: native "查看用量" calls fakeService.retrieveUserQuotaSummary(true) -> sidebar & footer sync immediately
+   nextLiveRes = makeQuotaResponse(0.84, 0.96, fakeNow + 3 * 3600000, fakeNow + 6 * 86400000);
+   await fakeService.retrieveUserQuotaSummary(true);
+-  await h.settle();
++  await new Promise((r) => setImmediate(r));
+   assert.equal(fetchCalls.length, 3, 'Passive tap must not trigger any duplicate fetch');
+   assert.ok(quotaEl.innerHTML.includes('84<small>%</small>'), 'Sidebar must sync immediately from native quota call');
+   assert.ok(metricsTt.querySelector('.ag-quota-tt').innerHTML.includes('84%'), 'Telemetry footer must sync immediately too');
+ 
+   // Rapid window.focus inside 30s cooldown must NOT trigger extra forceRefresh
+   fakeNow += 5000;
+-  h.fireWin('focus');
+-  await h.settle();
++  fire(winListeners, 'focus');
++  await new Promise((r) => setImmediate(r));
+   assert.equal(fetchCalls.length, 3, 'Window focus inside cooldown must not spam forceRefresh');
+ 
+   // Window focus after 30s cooldown triggers live forceRefresh
+   fakeNow += 31000;
+   nextLiveRes = makeQuotaResponse(0.79, 0.95, fakeNow + 10000, fakeNow + 6 * 86400000);
+-  h.fireWin('focus');
+-  await h.settle();
++  fire(winListeners, 'focus');
++  await new Promise((r) => setImmediate(r));
+   assert.deepEqual(fetchCalls.slice(-1), [true], 'Window focus after cooldown must trigger forceRefresh: true');
+   assert.ok(quotaEl.innerHTML.includes('79<small>%</small>'));
+ 
+@@ -390,7 +750,7 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+   const tickEntry = Array.from(intervals.values()).find((x) => x.ms === 30000);
+   assert.ok(tickEntry, '30s tick timer should exist');
+   tickEntry.fn();
+-  await h.settle();
++  await new Promise((r) => setImmediate(r));
+   assert.deepEqual(fetchCalls.slice(-1), [true], 'Expired non-full bucket must trigger forceRefresh on tick');
+   assert.ok(quotaEl.innerHTML.includes('100<small>%</small>'), 'Expired bucket must refresh to newly reset 100%');
+ 
+@@ -398,19 +758,19 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+   const countBeforeClick = fetchCalls.length;
+   fakeNow += 2000;
+   quotaEl.dispatch('click');
+-  await h.settle();
++  await new Promise((r) => setImmediate(r));
+   assert.equal(fetchCalls.length, countBeforeClick, 'Manual click inside 5s debounce must not spam');
+ 
+   fakeNow += 4000;
+   nextLiveRes = makeQuotaResponse(0.92, 0.94, fakeNow + 4 * 3600000, fakeNow + 6 * 86400000);
+   quotaEl.dispatch('click');
+-  await h.settle();
++  await new Promise((r) => setImmediate(r));
+   assert.equal(fetchCalls.length, countBeforeClick + 1);
+   assert.deepEqual(fetchCalls.slice(-1), [true], 'Manual click on #ag-quota must trigger forceRefresh: true');
+   assert.ok(quotaEl.innerHTML.includes('92<small>%</small>'));
+ 
+   // Cleanup removes focus/visibility listeners and restores original service method
+-  h.cleanup();
++  for (const fn of sandbox.__ag_cleanup_fns) fn();
+   assert.equal(fakeService.retrieveUserQuotaSummary, origRetrieve, 'Cleanup must restore tapped cloudCodeService method');
+   assert.equal((winListeners.get('focus') || []).length, 0, 'Cleanup must remove window focus listener');
+   assert.equal((docListeners.get('visibilitychange') || []).length, 0, 'Cleanup must remove visibilitychange listener');
+@@ -418,76 +778,235 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+ });
+ 
+ test('Quota runtime silently degrades when both modules.quota and modules.quotaSidebar are false with zero timers', async () => {
+-  const h = await createQuotaUiHarness({
+-    version: '1.4.1-test',
+-    withSidebar: false,
+-    staleQuota: true,
+-    deferTimeouts: true,
+-    settle: false,
+-    modules: { i18n: false, metrics: false, quota: false, quotaSidebar: false }
+-  });
+-  assert.equal(h.getQuotaEl(), null, 'Disabling both toggles must remove stale #ag-quota node');
+-  assert.equal(h.body.querySelector('.ag-quota-tt'), null, 'Disabling both toggles must remove stale .ag-quota-tt node');
+-  assert.equal(h.intervals.size, 0, 'Disabling both toggles must not start any timers');
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const head = new FakeElement('HEAD');
++  head._isRoot = true;
++  const stale = new FakeElement('DIV', { id: 'ag-quota' });
++  const staleTt = new FakeElement('DIV', { className: 'ag-quota-tt' });
++  body.appendChild(stale);
++  body.appendChild(staleTt);
++
++  let intervalCount = 0;
++  const fakeDoc = {
++    head,
++    body,
++    hidden: false,
++    documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener() {},
++    removeEventListener() {}
++  };
++
++  const sandbox = {
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.4.1-test',
++      platform: 'darwin',
++      enabled: true,
++      cssText: '',
++      customCss: '',
++      themeVars: {},
++      i18nDict: {},
++      modules: { theme: false, i18n: false, metrics: false, quota: false, quotaSidebar: false, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {},
++      userConfig: { modules: { quota: false, quotaSidebar: false } },
++      customJs: ''
++    },
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'MacIntel', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    document: fakeDoc,
++    addEventListener() {},
++    removeEventListener() {},
++    setInterval() {
++      intervalCount++;
++      return intervalCount;
++    },
++    clearInterval() {},
++    setTimeout: () => 1,
++    clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class {
++      observe() {}
++      disconnect() {}
++    },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++
++  assert.equal(fakeDoc.getElementById('ag-quota'), null, 'Disabling both toggles must remove stale #ag-quota node');
++  assert.equal(body.querySelector('.ag-quota-tt'), null, 'Disabling both toggles must remove stale .ag-quota-tt node');
++  assert.equal(intervalCount, 0, 'Disabling both toggles must not start any timers');
+ });
+ 
+ test('quota=false with quotaSidebar=true independently mounts sidebar quota and omits panel footer', async () => {
+-  const h = await createQuotaUiHarness({
+-    version: '1.4.1-test',
+-    withMetricsTooltip: true,
+-    staleMetricsFoot: true,
+-    modules: { quota: false, quotaSidebar: true },
+-    userConfig: { modules: { quota: false, quotaSidebar: true } }
+-  });
+-  const quotaEl = h.getQuotaEl();
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const head = new FakeElement('HEAD');
++  head._isRoot = true;
++  const sidebarBottom = new FakeElement('DIV');
++  const settingsBtn = new FakeElement('BUTTON', { 'data-testid': 'settings-button' });
++  sidebarBottom.appendChild(settingsBtn);
++  body.appendChild(sidebarBottom);
++  const tt = new FakeElement('DIV', { id: 'ag-live-metrics-tooltip' });
++  const staleFoot = new FakeElement('DIV', { className: 'ag-quota-tt' });
++  tt.appendChild(staleFoot);
++  body.appendChild(tt);
++  const fakeService = { async retrieveUserQuotaSummary() { return SAMPLE_QUOTA_RESPONSE; } };
++  sidebarBottom.__reactFiber$test = { memoizedProps: { value: { core: { cloudCodeService: fakeService } } }, return: null };
++  const fakeDoc = {
++    head, body, hidden: false, documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener() {}, removeEventListener() {}
++  };
++  const sandbox = {
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.4.1-test', platform: 'darwin', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
++      modules: { theme: false, i18n: true, metrics: true, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {}, userConfig: { modules: { quota: false, quotaSidebar: true } }, customJs: ''
++    },
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'MacIntel', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    innerWidth: 1280, innerHeight: 900, document: fakeDoc,
++    addEventListener() {}, removeEventListener() {},
++    setInterval: () => 1, clearInterval() {}, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class { observe() {} disconnect() {} },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++  await new Promise((r) => setImmediate(r));
++  const quotaEl = fakeDoc.getElementById('ag-quota');
+   assert.ok(quotaEl && quotaEl.innerHTML.includes('Gemini'), 'Sidebar block must still mount independently when quota=false and quotaSidebar=true');
+-  assert.equal(h.metricsTt.querySelector('.ag-quota-tt'), null, 'Panel footer must be removed and omitted when quota=false');
+-  h.cleanup();
++  assert.equal(tt.querySelector('.ag-quota-tt'), null, 'Panel footer must be removed and omitted when quota=false');
++  for (const fn of sandbox.__ag_cleanup_fns) fn();
+ });
+ 
+ test('quotaSidebar=false keeps the telemetry panel footer but never mounts the sidebar block', async () => {
+-  const h = await createQuotaUiHarness({
+-    withMetricsTooltip: true,
+-    modules: { i18n: false, quota: true, quotaSidebar: false }
+-  });
+-  assert.equal(h.getQuotaEl(), null, 'Sidebar block must not mount when quotaSidebar is off');
+-  const foot = h.metricsTt.querySelector('.ag-quota-tt');
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const head = new FakeElement('HEAD');
++  head._isRoot = true;
++  const sidebarBottom = new FakeElement('DIV');
++  const settingsBtn = new FakeElement('BUTTON', { 'data-testid': 'settings-button' });
++  sidebarBottom.appendChild(settingsBtn);
++  body.appendChild(sidebarBottom);
++  const tt = new FakeElement('DIV', { id: 'ag-live-metrics-tooltip' });
++  body.appendChild(tt);
++  const fakeService = { async retrieveUserQuotaSummary() { return SAMPLE_QUOTA_RESPONSE; } };
++  sidebarBottom.__reactFiber$test = { memoizedProps: { value: { core: { cloudCodeService: fakeService } } }, return: null };
++  const fakeDoc = {
++    head, body, hidden: false, documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener() {}, removeEventListener() {}
++  };
++  const sandbox = {
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.4.0-test', platform: 'darwin', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
++      modules: { theme: false, i18n: false, metrics: true, quota: true, quotaSidebar: false, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {}, userConfig: { modules: { quota: true, quotaSidebar: false } }, customJs: ''
++    },
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'MacIntel', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    innerWidth: 1280, innerHeight: 900, document: fakeDoc,
++    addEventListener() {}, removeEventListener() {},
++    setInterval: () => 1, clearInterval() {}, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class { observe() {} disconnect() {} },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++  await new Promise((r) => setImmediate(r));
++  assert.equal(fakeDoc.getElementById('ag-quota'), null, 'Sidebar block must not mount when quotaSidebar is off');
++  const foot = tt.querySelector('.ag-quota-tt');
    assert.ok(foot && foot.innerHTML.includes('Active') && foot.innerHTML.includes('>5h<'), 'Panel footer still renders');
  });
  
 -test('gauge style renders enlarged 56x30 SVG arc and high-specificity percentage CSS to avoid 100% overlap (Issue #13)', async () => {
-+test('Quota sidebar uses segmented bars and shows other pools with legacy style preferences', async () => {
-   const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
-   const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
 -  const css = fs.readFileSync(path.join(ROOT_DIR, 'core', 'styles', '35-quota.css'), 'utf8');
- 
-   const body = new FakeElement('BODY');
-   body._isRoot = true;
-@@ -1028,8 +980,9 @@ test('gauge style renders enlarged 56x30 SVG arc and high-specificity percentage
-     __AG_BOOT_PAYLOAD__: {
-       version: '1.4.1-test', platform: 'darwin', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
-       quotaStyle: 'gauge',
-+      quotaOtherStyle: 'hidden',
-       modules: { theme: false, i18n: false, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
--      selectors: {}, userConfig: { quotaStyle: 'gauge', modules: { quota: false, quotaSidebar: true } }, customJs: ''
-+      selectors: {}, userConfig: { quotaStyle: 'gauge', quotaOtherStyle: 'hidden', modules: { quota: false, quotaSidebar: true } }, customJs: ''
-     },
-     location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
-     navigator: { platform: 'MacIntel', onLine: true },
-@@ -1048,29 +1001,11 @@ test('gauge style renders enlarged 56x30 SVG arc and high-specificity percentage
-   await new Promise((r) => setImmediate(r));
- 
-   const quotaEl = fakeDoc.getElementById('ag-quota');
+-  const h = await createQuotaUiHarness({
+-    version: '1.4.1-test',
+-    quotaStyle: 'gauge',
+-    modules: { i18n: false, metrics: false, quota: false, quotaSidebar: true }
+-  });
+-
+-  const quotaEl = h.getQuotaEl();
 -  assert.ok(quotaEl, 'Sidebar quota element should mount in gauge style');
 -  assert.ok(
 -    quotaEl.innerHTML.includes('width="56" height="30" viewBox="0 0 56 30"'),
@@ -1944,15 +2744,66 @@
 -    /#ag-quota \.ag-quota-gauge-dial\s*\{[^}]*width:\s*56px;[^}]*height:\s*30px;/,
 -    '35-quota.css must match 56x30 gauge dial container dimensions'
 -  );
+-  h.cleanup();
++test('Quota sidebar uses segmented bars and shows other pools with legacy style preferences', async () => {
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const head = new FakeElement('HEAD');
++  head._isRoot = true;
++  const sidebarBottom = new FakeElement('DIV');
++  sidebarBottom.appendChild(new FakeElement('BUTTON', { 'data-testid': 'settings-button' }));
++  body.appendChild(sidebarBottom);
++
++  const fakeService = { async retrieveUserQuotaSummary() { return SAMPLE_QUOTA_RESPONSE; } };
++  sidebarBottom.__reactFiber$test = { memoizedProps: { value: { core: { cloudCodeService: fakeService } } }, return: null };
++
++  const fakeDoc = {
++    head, body, hidden: false, documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener() {}, removeEventListener() {}
++  };
++  const sandbox = {
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.4.1-test', platform: 'darwin', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
++      quotaStyle: 'gauge',
++      quotaOtherStyle: 'hidden',
++      modules: { theme: false, i18n: false, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {}, userConfig: { quotaStyle: 'gauge', quotaOtherStyle: 'hidden', modules: { quota: false, quotaSidebar: true } }, customJs: ''
++    },
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'MacIntel', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    innerWidth: 1280, innerHeight: 900, document: fakeDoc,
++    addEventListener() {}, removeEventListener() {},
++    setInterval: () => 1, clearInterval() {}, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class { observe() {} disconnect() {} },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++  await new Promise((r) => setImmediate(r));
++
++  const quotaEl = fakeDoc.getElementById('ag-quota');
 +  assert.ok(quotaEl, 'Sidebar quota element should mount with legacy preferences');
 +  assert.equal(quotaEl.getAttribute('data-style'), 'segments');
 +  assert.ok(quotaEl.innerHTML.includes('ag-quota-bar'));
 +  assert.ok(quotaEl.innerHTML.includes('ag-quota-o'), 'Legacy hidden preference does not hide other pools');
 +  assert.ok(!quotaEl.innerHTML.includes('ag-quota-gauge'));
-   for (const fn of sandbox.__ag_cleanup_fns) fn();
++  for (const fn of sandbox.__ag_cleanup_fns) fn();
  });
  
-@@ -1180,43 +1115,23 @@ test('Quota-B: formatShortPoolLabel keeps Gemini Models as Gemini while giving d
+ test('Quota-A: matchActiveQuotaGroupIndex matches standalone Gemini 4 Argon pool via displayName when models is empty', () => {
+@@ -596,43 +1115,49 @@ test('Quota-B: formatShortPoolLabel keeps Gemini Models as Gemini while giving d
    );
  });
  
@@ -1965,14 +2816,14 @@
 -  // Non-compact (<24h) preserved verbatim
 -  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, false), '14:30 后重置');
 -  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, false), 'resets 14:30');
+-
+-  // Compact (<24h) emits concise width-safe countdown
+-  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, true), '14:30 后');
+-  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, true), '14:30');
 +  // Chinese labels use the actual local reset instant, including short windows
 +  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow), '11月26日周四22:30重置');
 +  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow), 'resets 14:30');
  
--  // Compact (<24h) emits concise width-safe countdown
--  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, true), '14:30 后');
--  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, true), '14:30');
--
 -  // CSS assertions: flexible 4th grid column + ellipsis truncation on crow/orow reset time
    const css = fs.readFileSync(path.join(ROOT_DIR, 'core', 'styles', '35-quota.css'), 'utf8');
    assert.match(
@@ -2000,10 +2851,90 @@
  
 -  // End-to-end runtime verification for compact/rows rendering and standalone Gemini 4 Argon pool selection
 +  // Render both pool types and select the standalone Gemini 4 Argon pool.
-   const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
-   const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++
++  class FixedDate extends Date {
++    constructor(...args) {
++      super(...(args.length === 0 ? [baseNow] : args));
++    }
++    static now() {
++      return baseNow;
++    }
++  }
++
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const head = new FakeElement('HEAD');
++  head._isRoot = true;
++  const sidebarBottom = new FakeElement('DIV');
++  sidebarBottom.appendChild(new FakeElement('BUTTON', { 'data-testid': 'settings-button' }));
++  body.appendChild(sidebarBottom);
++  const modelTrigger = new FakeElement('BUTTON', {
++    'data-testid': 'model-selector-trigger',
++    'aria-label': 'Model: Gemini 4 Argon (Medium)',
++    textContent: 'Gemini 4 Argon (Medium)'
++  });
++  body.appendChild(modelTrigger);
++
+   const threePoolRes = {
+     response: {
+       groups: [
+@@ -663,146 +1188,320 @@ test('Quota-C: formatQuotaCountdownLabel respects compact for <24h and 35-quota.
+       ]
+     }
+   };
+-  const hCompact = await createQuotaUiHarness({
+-    version: '1.4.2-test',
+-    now: baseNow,
+-    modelLabel: 'Gemini 4 Argon (Medium)',
+-    quotaStyle: 'compact',
+-    quotaOtherStyle: 'rows',
+-    modules: { i18n: true, metrics: false, quota: false, quotaSidebar: true },
+-    retrieveQuota: async () => threePoolRes
+-  });
++  const fakeService = { async retrieveUserQuotaSummary() { return threePoolRes; } };
++  sidebarBottom.__reactFiber$test = { memoizedProps: { value: { core: { cloudCodeService: fakeService } } }, return: null };
++
++  const fakeDoc = {
++    head, body, hidden: false, documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener() {}, removeEventListener() {}
++  };
++  const sandbox = {
++    Date: FixedDate,
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.4.2-test', platform: 'darwin', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
++      quotaStyle: 'compact',
++      quotaOtherStyle: 'rows',
++      modules: { theme: false, i18n: true, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {}, userConfig: { quotaStyle: 'compact', quotaOtherStyle: 'rows', modules: { i18n: true, quota: false, quotaSidebar: true } }, customJs: ''
++    },
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'MacIntel', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    innerWidth: 1280, innerHeight: 900, document: fakeDoc,
++    addEventListener() {}, removeEventListener() {},
++    setInterval: () => 1, clearInterval() {}, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class { observe() {} disconnect() {} },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++  await new Promise((r) => setImmediate(r));
  
-@@ -1317,26 +1232,26 @@ test('Quota-C: formatQuotaCountdownLabel respects compact for <24h and 35-quota.
+-  const quotaEl = hCompact.getQuotaEl();
++  const quotaEl = fakeDoc.getElementById('ag-quota');
+   assert.ok(quotaEl, '#ag-quota must mount');
+   assert.ok(
+     quotaEl.innerHTML.includes('<span class="ag-quota-hd-name">Gemini 4 Argon</span>'),
      'Active pool header must display standalone Gemini 4 Argon label'
    );
    assert.ok(
@@ -2029,17 +2960,138 @@
 +    'Segmented pools must not emit verbose 后重置 text'
    );
  
-   for (const fn of sandbox.__ag_cleanup_fns) fn();
+-  hCompact.cleanup();
++  for (const fn of sandbox.__ag_cleanup_fns) fn();
  });
  
 -test('mountQuotaUi renders paused disabled 5h bucket dimmed alongside exhausted 0% weekly gauge', async () => {
 +test('mountQuotaUi renders paused disabled 5h bucket dimmed alongside exhausted weekly segmented bar', async () => {
-   const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
-   const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
    const baseNow = new Date(2026, 11, 1, 10, 0, 0).getTime();
-@@ -1427,9 +1342,9 @@ test('mountQuotaUi renders paused disabled 5h bucket dimmed alongside exhausted
+-  const h = await createQuotaUiHarness({
+-    version: '1.4.5-test',
+-    now: baseNow,
+-    settingsText: '系统设置',
+-    inputBoxModel: 'Claude Opus 5.5 Medium',
+-    quotaStyle: 'gauge',
+-    quotaOtherStyle: 'hidden',
+-    modules: { i18n: true, metrics: false, quota: false, quotaSidebar: true },
+-    retrieveQuota: async () => ({
+-      response: {
+-        groups: [
+-          {
+-            displayName: 'Claude and GPT models',
+-            description: 'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5',
+-            buckets: [
+-              {
+-                bucketId: '3p-weekly',
+-                window: 'weekly',
+-                remaining: { case: 'remainingFraction', value: 0 },
+-                resetTime: { seconds: String(Math.floor((baseNow + 46 * 3600000) / 1000)) },
+-                disabled: false
+-              },
+-              {
+-                bucketId: '3p-5h',
+-                window: '5h',
+-                remaining: { case: 'remainingFraction', value: 0.243 },
+-                resetTime: { seconds: String(Math.floor((baseNow + 255 * 60000) / 1000)) },
+-                disabled: true,
+-                description: 'You have hit your weekly limit, the 5-hour limit does not currently apply.'
+-              }
+-            ]
+-          }
+-        ]
+-      }
+-    })
+-  });
++  const FixedDate = class extends Date {
++    constructor(...args) { super(...(args.length ? args : [baseNow])); }
++    static now() { return baseNow; }
++  };
++
++  const head = new FakeElement('HEAD');
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const sidebar = new FakeElement('DIV');
++  const settingsBtn = new FakeElement('BUTTON', { 'data-testid': 'settings-button', textContent: '系统设置' });
++  sidebar.appendChild(settingsBtn);
++  body.appendChild(sidebar);
++
++  const inputBox = new FakeElement('DIV', { id: 'antigravity.agentSidePanelInputBox' });
++  const modelBtn = new FakeElement('BUTTON', { textContent: 'Claude Opus 5.5 Medium' });
++  inputBox.appendChild(modelBtn);
++  body.appendChild(inputBox);
++
++  const cloudCodeService = {
++    async retrieveUserQuotaSummary() {
++      return {
++        response: {
++          groups: [
++            {
++              displayName: 'Claude and GPT models',
++              description: 'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5',
++              buckets: [
++                {
++                  bucketId: '3p-weekly',
++                  window: 'weekly',
++                  remaining: { case: 'remainingFraction', value: 0 },
++                  resetTime: { seconds: String(Math.floor((baseNow + 46 * 3600000) / 1000)) },
++                  disabled: false
++                },
++                {
++                  bucketId: '3p-5h',
++                  window: '5h',
++                  remaining: { case: 'remainingFraction', value: 0.243 },
++                  resetTime: { seconds: String(Math.floor((baseNow + 255 * 60000) / 1000)) },
++                  disabled: true,
++                  description: 'You have hit your weekly limit, the 5-hour limit does not currently apply.'
++                }
++              ]
++            }
++          ]
++        }
++      };
++    }
++  };
++  sidebar.__reactFiber$test = { memoizedProps: { value: { core: { cloudCodeService } } }, return: null };
++
++  const fakeDoc = {
++    head, body, hidden: false, documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener() {}, removeEventListener() {}
++  };
++  const sandbox = {
++    Date: FixedDate,
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.4.5-test', platform: 'darwin', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
++      quotaStyle: 'gauge',
++      quotaOtherStyle: 'hidden',
++      modules: { theme: false, i18n: true, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {}, userConfig: { quotaStyle: 'gauge', quotaOtherStyle: 'hidden', modules: { i18n: true, quota: false, quotaSidebar: true } }, customJs: ''
++    },
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'MacIntel', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    innerWidth: 1280, innerHeight: 900, document: fakeDoc,
++    addEventListener() {}, removeEventListener() {},
++    setInterval: () => 1, clearInterval() {}, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class { observe() {} disconnect() {} },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++  await new Promise((r) => setImmediate(r));
  
-   const quotaEl = fakeDoc.getElementById('ag-quota');
+-  const quotaEl = h.getQuotaEl();
++  const quotaEl = fakeDoc.getElementById('ag-quota');
    assert.ok(quotaEl, '#ag-quota must mount');
 -  assert.match(quotaEl.innerHTML, /data-level="disabled" data-disabled="true"/, 'Disabled 5h gauge must render dimmed');
 -  assert.match(quotaEl.innerHTML, />24%<\/b>[\s\S]*?>5h<\/span>/, 'Disabled 5h bucket percentage and label must still appear');
@@ -2049,10 +3101,222 @@
 +  assert.match(quotaEl.innerHTML, /data-level="crit"[^>]*>[\s\S]*?>7d<\/span><b class="ag-quota-pct">0<small>%<\/small><\/b>/, 'Exhausted weekly segmented bar must remain crit');
    assert.match(quotaEl.innerHTML, /class="ag-quota-hd" data-level="crit"/, 'Header dot must reflect active exhausted 7d bucket');
  
-   for (const fn of sandbox.__ag_cleanup_fns) fn();
+-  h.cleanup();
++  for (const fn of sandbox.__ag_cleanup_fns) fn();
+ });
+ 
+-for (const tc of [
+-  {
+-    title: 'mountQuotaUi hoists #ag-quota above horizontal flex row wrapper around settings-button (Antigravity 2.37.0+)',
+-    version: '1.5.0-test',
+-    fiberOn: 'root',
+-    settingsText: 'Settings',
+-    withWslLabel: false,
+-    expectedRowChildren: 1,
+-    getComputedStyle: undefined,
+-    checkMutationStability: false
+-  },
+-  {
+-    title: 'sidebar #ag-quota climbs out of Windows horizontal WSL settings row and stays stable across MutationObserver checks',
+-    version: '1.5.1-test',
+-    fiberOn: 'footer',
+-    settingsText: '系统设置',
+-    withWslLabel: true,
+-    expectedRowChildren: 2,
+-    getComputedStyle: (el, refs) => {
+-      if (el === refs.settingsRow) return { display: 'flex', flexDirection: 'row' };
+-      if (el === refs.footer || el === refs.sidebarRoot) return { display: 'flex', flexDirection: 'column' };
+-      return { display: 'block', flexDirection: 'row' };
++test('mountQuotaUi hoists #ag-quota above horizontal flex row wrapper around settings-button (Antigravity 2.37.0+)', async () => {
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++
++  const head = new FakeElement('HEAD');
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const sidebarRoot = new FakeElement('DIV', { className: 'h-full w-full flex flex-col pb-2 bg-sidebar' });
++  const footerCol = new FakeElement('DIV', { className: 'flex flex-col gap-px pt-2 px-2' });
++  const settingsRow = new FakeElement('DIV', { className: 'flex items-center min-w-0' });
++  const settingsBtn = new FakeElement('BUTTON', { 'data-testid': 'settings-button', textContent: 'Settings' });
++  settingsRow.appendChild(settingsBtn);
++  footerCol.appendChild(settingsRow);
++  sidebarRoot.appendChild(footerCol);
++  body.appendChild(sidebarRoot);
++
++  const cloudCodeService = {
++    async retrieveUserQuotaSummary() {
++      return SAMPLE_QUOTA_RESPONSE;
++    }
++  };
++  sidebarRoot.__reactFiber$test = { memoizedProps: { value: { core: { cloudCodeService } } }, return: null };
++
++  const fakeDoc = {
++    head, body, hidden: false, documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener() {}, removeEventListener() {}
++  };
++  const sandbox = {
++    Date,
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.5.0-test', platform: 'win32', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
++      quotaStyle: 'segments',
++      quotaOtherStyle: 'lines',
++      modules: { theme: false, i18n: true, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {}, userConfig: { quotaStyle: 'segments', quotaOtherStyle: 'lines', modules: { i18n: true, quota: false, quotaSidebar: true } }, customJs: ''
+     },
+-    checkMutationStability: true
+-  }
+-]) {
+-  test(tc.title, async () => {
+-    const h = await createQuotaUiHarness({
+-      version: tc.version,
+-      platform: 'win32',
+-      wrapSettingsRow: true,
+-      fiberOn: tc.fiberOn,
+-      settingsText: tc.settingsText,
+-      withWslLabel: tc.withWslLabel,
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'Win32', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    innerWidth: 1280, innerHeight: 900, document: fakeDoc,
++    addEventListener() {}, removeEventListener() {},
++    setInterval: () => 1, clearInterval() {}, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class { observe() {} disconnect() {} },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++  await new Promise((r) => setImmediate(r));
++
++  const quotaEl = fakeDoc.getElementById('ag-quota');
++  assert.ok(quotaEl, '#ag-quota must mount');
++  assert.equal(quotaEl.parentElement, footerCol, '#ag-quota must mount inside the vertical footer column, not the horizontal row wrapper');
++  assert.equal(quotaEl.nextElementSibling, settingsRow, '#ag-quota must be inserted right before the settings row wrapper');
++  assert.equal(settingsRow.children.length, 1, 'Horizontal settings row wrapper must keep only settings-button');
++
++  for (const fn of sandbox.__ag_cleanup_fns) fn();
++});
++
++test('sidebar #ag-quota climbs out of Windows horizontal WSL settings row and stays stable across MutationObserver checks', async () => {
++  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
++  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
++
++  const body = new FakeElement('BODY');
++  body._isRoot = true;
++  const head = new FakeElement('HEAD');
++  head._isRoot = true;
++
++  const sidebar = new FakeElement('DIV', { className: 'h-full w-full flex flex-col pb-2 bg-sidebar' });
++  const footer = new FakeElement('DIV', { className: 'flex flex-col gap-px pt-2 px-2' });
++  const wslRow = new FakeElement('DIV', { className: 'flex items-center min-w-0' });
++  const settingsBtn = new FakeElement('BUTTON', { 'data-testid': 'settings-button', textContent: '系统设置' });
++  const wslLabel = new FakeElement('SPAN', { 'data-testid': 'sidebar-wsl-label', textContent: 'WSL: Ubuntu' });
++  wslRow.appendChild(settingsBtn);
++  wslRow.appendChild(wslLabel);
++  footer.appendChild(wslRow);
++  sidebar.appendChild(footer);
++  body.appendChild(sidebar);
++
++  const fakeService = { async retrieveUserQuotaSummary() { return SAMPLE_QUOTA_RESPONSE; } };
++  footer.__reactFiber$test = { memoizedProps: { value: { core: { cloudCodeService: fakeService } } }, return: null };
++
++  let obsCallback = null;
++  let insertBeforeCalls = 0;
++  const origInsertBefore = footer.insertBefore.bind(footer);
++  footer.insertBefore = (node, ref) => {
++    insertBeforeCalls++;
++    return origInsertBefore(node, ref);
++  };
++
++  const fakeDoc = {
++    head, body, hidden: false, documentElement: new FakeElement('HTML'),
++    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
++    createElement: (tag) => new FakeElement(tag),
++    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
++    querySelector: (sel) => body.querySelector(sel),
++    querySelectorAll: (sel) => body.querySelectorAll(sel),
++    addEventListener() {}, removeEventListener() {}
++  };
++  const sandbox = {
++    Date,
++    __AG_BOOT_PAYLOAD__: {
++      version: '1.5.1-test', platform: 'win32', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
+       quotaStyle: 'segments',
+       quotaOtherStyle: 'lines',
+-      modules: { i18n: true, metrics: false, quota: false, quotaSidebar: true },
+-      getComputedStyle: tc.getComputedStyle
+-    });
+-
+-    const quotaEl = h.getQuotaEl();
+-    assert.ok(quotaEl, '#ag-quota must mount');
+-    assert.equal(quotaEl.parentElement, h.footer, '#ag-quota must mount inside the vertical flex-col footer, not the horizontal row wrapper');
+-    assert.equal(quotaEl.nextElementSibling, h.settingsRow, '#ag-quota must sit directly above the horizontal settings row');
+-    assert.equal(h.settingsRow.children.length, tc.expectedRowChildren, 'Horizontal settings row children must remain untouched');
+-
+-    if (tc.checkMutationStability) {
+-      assert.equal(h.getInsertBeforeCalls(), 1, '#ag-quota should be inserted once into vertical footer');
+-      h.triggerObserver();
+-      await h.settle();
+-      assert.equal(quotaEl.parentElement, h.footer);
+-      assert.equal(quotaEl.nextElementSibling, h.settingsRow);
+-      assert.equal(h.getInsertBeforeCalls(), 1, 'checkDomAndModel must recognize hoisted target without remount thrashing');
+-    }
++      modules: { theme: false, i18n: true, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
++      selectors: {}, userConfig: { quotaStyle: 'segments', quotaOtherStyle: 'lines', modules: { i18n: true, quota: false, quotaSidebar: true } }, customJs: ''
++    },
++    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
++    navigator: { platform: 'Win32', onLine: true },
++    history: { pushState() {}, replaceState() {} },
++    innerWidth: 1280, innerHeight: 900, document: fakeDoc,
++    getComputedStyle: (el) => {
++      if (el === wslRow) return { display: 'flex', flexDirection: 'row' };
++      if (el === footer || el === sidebar) return { display: 'flex', flexDirection: 'column' };
++      return { display: 'block', flexDirection: 'row' };
++    },
++    addEventListener() {}, removeEventListener() {},
++    setInterval: () => 1, clearInterval() {}, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
++    requestAnimationFrame: () => 1,
++    MutationObserver: class {
++      constructor(cb) { obsCallback = cb; }
++      observe() {}
++      disconnect() {}
++    },
++    console
++  };
++  sandbox.window = sandbox;
++  sandbox.top = sandbox;
++  vm.createContext(sandbox);
++  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
++  await new Promise((r) => setImmediate(r));
+ 
+-    h.cleanup();
+-  });
+-}
++  const quotaEl = fakeDoc.getElementById('ag-quota');
++  assert.ok(quotaEl, '#ag-quota must mount');
++  assert.equal(quotaEl.parentElement, footer, '#ag-quota must mount inside the vertical flex-col footer, not the horizontal WSL row');
++  assert.equal(quotaEl.nextElementSibling, wslRow, '#ag-quota must sit directly above the horizontal settings/WSL row');
++  assert.equal(wslRow.children.length, 2, 'Horizontal settings/WSL row children must remain untouched');
++  assert.equal(insertBeforeCalls, 1, '#ag-quota should be inserted once into vertical footer');
++
++  if (obsCallback) obsCallback();
++  await new Promise((r) => setImmediate(r));
++  assert.equal(quotaEl.parentElement, footer);
++  assert.equal(quotaEl.nextElementSibling, wslRow);
++  assert.equal(insertBeforeCalls, 1, 'checkDomAndModel must recognize hoisted target without remount thrashing');
++
++  for (const fn of sandbox.__ag_cleanup_fns) fn();
++});
 --- a/tests/settings-ui.test.mjs
 +++ b/tests/settings-ui.test.mjs
-@@ -1120,6 +1120,16 @@ function createSettingsUiHarness({ initialCache, existingBootSeq = 0 } = {}) {
+@@ -598,6 +598,16 @@ function createSettingsUiHarness({ initialCache, existingBootSeq = 0 } = {}) {
    };
  }
  
@@ -2069,9 +3333,9 @@
  test('75-settings-ui recovers from hot-reload during phase=checking without deadlocking buttons (Issue #17)', () => {
    // Case A: Pre-existing transient cache with status=idle -> resets cleanly to idle and enables check button
    const hIdle = createSettingsUiHarness({
-@@ -2279,3 +2289,14 @@ test('cdp-bridge.mjs __agRequestPromptSuggestion forwards suggestWithMeta comple
-     await new Promise((resolve) => server.close(resolve));
-   }
+@@ -1583,3 +1593,14 @@ test('00-head.js enabled:false sets exact PATCH_VERSION (no -disabled loop) and
+     ' || (window.__ag_body_ready === true && !!document.getElementById("ag-codex-theme"))))';
+   assert.equal(vm.runInContext(hbExpr, sandbox), true, 'Heartbeat check must return true once disabled teardown ran');
  });
 +
 +test('downstream plugin localization switch never enables app translation', () => {
@@ -2258,3 +3522,111 @@
      "sshRemote": false,
      "promptSuggestions": false,
      "deadlockHealer": true,
+--- a/tests/sqlite-metrics.test.mjs
++++ b/tests/sqlite-metrics.test.mjs
+@@ -20,10 +20,21 @@ function makeCascadeId(n) {
+   return `bbbbbbbb-1234-4321-abcd-${String(n).padStart(12, '0')}`;
+ }
+ 
+-function createTempDir(t) {
++function createWalFixture(t) {
+   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-sqlite-metrics-'));
+-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+-  return dir;
++  const databases = [];
++  t.after(() => {
++    for (const db of databases) db.close();
++    fs.rmSync(dir, { recursive: true, force: true });
++  });
++  return {
++    dir,
++    openDb(cascadeId) {
++      const connection = openWalConversationDb(dir, cascadeId);
++      databases.push(connection.db);
++      return connection;
++    }
++  };
+ }
+ 
+ function buildGenMetadataPayload({
+@@ -116,10 +127,9 @@ function insertStepRow(db, idx, stepType, status = 3, { metadata = null, stepPay
+ }
+ 
+ test('parseConversationMetrics extracts multi-turn token, step, context, and model metrics from WAL-mode DB on disk', (t) => {
+-  const dir = createTempDir(t);
++  const { dir, openDb } = createWalFixture(t);
+   const cascadeId = makeCascadeId(1);
+-  const { db, dbPath } = openWalConversationDb(dir, cascadeId);
+-  t.after(() => db.close());
++  const { db, dbPath } = openDb(cascadeId);
+ 
+   insertStepRow(db, 1, 14, 3, { metadata: buildStepTimestampMeta(1700000100), stepPayload: Buffer.from('turn1') });
+   insertStepRow(db, 2, 15, 3, { metadata: buildStepTimestampMeta(1700000101) });
+@@ -220,10 +230,9 @@ test('parseConversationMetrics extracts multi-turn token, step, context, and mod
+ });
+ 
+ test('signature cache hit skips redundant re-query and incremental WAL writes update gen_metadata without checkpointing', (t) => {
+-  const dir = createTempDir(t);
++  const { dir, openDb } = createWalFixture(t);
+   const cascadeId = makeCascadeId(2);
+-  const { db, dbPath } = openWalConversationDb(dir, cascadeId);
+-  t.after(() => db.close());
++  const { db, dbPath } = openDb(cascadeId);
+ 
+   insertStepRow(db, 1, 14, 3, { metadata: buildStepTimestampMeta(1700001000), stepPayload: Buffer.from('q1') });
+   insertStepRow(db, 2, 15, 3, { metadata: buildStepTimestampMeta(1700001001) });
+@@ -315,10 +324,9 @@ test('signature cache hit skips redundant re-query and incremental WAL writes up
+ });
+ 
+ test('WAL checkpoint (TRUNCATE) and step-shrink compaction rebuild clean state without stale cached rows', (t) => {
+-  const dir = createTempDir(t);
++  const { dir, openDb } = createWalFixture(t);
+   const cascadeId = makeCascadeId(3);
+-  const { db, dbPath } = openWalConversationDb(dir, cascadeId);
+-  t.after(() => db.close());
++  const { db, dbPath } = openDb(cascadeId);
+ 
+   insertStepRow(db, 1, 14, 3, { metadata: buildStepTimestampMeta(1700003000), stepPayload: Buffer.from('s1') });
+   insertStepRow(db, 2, 15, 3, { metadata: buildStepTimestampMeta(1700003001) });
+@@ -410,7 +418,7 @@ test('WAL checkpoint (TRUNCATE) and step-shrink compaction rebuild clean state w
+ });
+ 
+ test('handles missing DB, invalid cascadeId, corrupt SQLite file, and corrupt protobuf payloads gracefully', (t) => {
+-  const dir = createTempDir(t);
++  const { dir, openDb } = createWalFixture(t);
+   const reader = createMetricsReader({
+     getDatabaseSync: () => DatabaseSync,
+     getConfig: () => ({ telemetryLayout: 'compact', telemetryCacheMode: 'session' })
+@@ -437,8 +445,7 @@ test('handles missing DB, invalid cascadeId, corrupt SQLite file, and corrupt pr
+ 
+   // 4. Real WAL DB containing only corrupt protobuf bytes
+   const corruptProtoId = makeCascadeId(12);
+-  const { db: dbOnlyCorrupt } = openWalConversationDb(dir, corruptProtoId);
+-  t.after(() => dbOnlyCorrupt.close());
++  const { db: dbOnlyCorrupt } = openDb(corruptProtoId);
+   insertStepRow(dbOnlyCorrupt, 1, 14, 3);
+   insertGenRow(dbOnlyCorrupt, 0, Buffer.from([0x0a, 0x7f, 0xff, 0xff]));
+   const onlyCorruptRes = reader.parseConversationMetrics(corruptProtoId, dir);
+@@ -446,8 +453,7 @@ test('handles missing DB, invalid cascadeId, corrupt SQLite file, and corrupt pr
+ 
+   // 5. Real WAL DB with a corrupt row mixed with a valid row
+   const mixedProtoId = makeCascadeId(13);
+-  const { db: dbMixed } = openWalConversationDb(dir, mixedProtoId);
+-  t.after(() => dbMixed.close());
++  const { db: dbMixed } = openDb(mixedProtoId);
+   insertStepRow(dbMixed, 1, 14, 3, { metadata: buildStepTimestampMeta(1700004000) });
+   insertStepRow(dbMixed, 2, 15, 3, { metadata: buildStepTimestampMeta(1700004001) });
+   insertGenRow(dbMixed, 0, Buffer.from([0x0a, 0x7f, 0x12, 0x50]));
+@@ -472,10 +478,9 @@ test('handles missing DB, invalid cascadeId, corrupt SQLite file, and corrupt pr
+ });
+ 
+ test('telemetryCacheMode toggles between session, step, and uncached fallback', (t) => {
+-  const dir = createTempDir(t);
++  const { dir, openDb } = createWalFixture(t);
+   const cascadeId = makeCascadeId(4);
+-  const { db } = openWalConversationDb(dir, cascadeId);
+-  t.after(() => db.close());
++  const { db } = openDb(cascadeId);
+ 
+   insertStepRow(db, 1, 14, 3, { metadata: buildStepTimestampMeta(1700005000) });
+   insertStepRow(db, 2, 15, 3, { metadata: buildStepTimestampMeta(1700005001) });

@@ -1,6 +1,6 @@
 --- a/core/daemon/cdp-bridge.mjs
 +++ b/core/daemon/cdp-bridge.mjs
-@@ -1375,6 +1375,7 @@ export function createCdpManager({
+@@ -1404,6 +1404,7 @@ export function createCdpManager({
                    }
                    const patchKeys = Object.keys(patch || {});
                    const isActivityPrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'activityView';
@@ -8,7 +8,7 @@
                    const isAppearancePrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'appearancePrefs';
                    for (const entry of attachedTargets.values()) {
                      if (!entry.hostConfirmed) continue;
-@@ -1386,7 +1387,7 @@ export function createCdpManager({
+@@ -1415,7 +1416,7 @@ export function createCdpManager({
                            expression: 'window.__ag_sync_prism_preferences?.(' + JSON.stringify(prefs) + ')'
                          });
                        }
@@ -71,7 +71,7 @@
        let optionsOpen = false;
        let menuMode = '';
        let visibleLimit = PAGE_STEP;
-@@ -2027,8 +2028,8 @@
+@@ -2337,8 +2338,8 @@
              const st = classifyConversationAttention(items[i]);
              if (st !== 'idle') heldPriorityIds.add(items[i].id);
            }
@@ -82,7 +82,7 @@
          } else {
            dragState = null;
            pendingRenderAfterDrag = false;
-@@ -2069,11 +2070,15 @@
+@@ -2383,11 +2384,15 @@
  
        function toggleActivityView() {
          if (disposed) return;
@@ -98,7 +98,7 @@
        }
  
        const onActivityPrefsSync = (nextPrefs) => {
-@@ -2954,6 +2959,16 @@
+@@ -3268,6 +3273,16 @@
        ensureObserverTarget();
        syncPollTimer();
  

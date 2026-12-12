@@ -1,17 +1,17 @@
 {
   "theme": {
     "repository": "nkjDSLcvanv/antigravity-codex-theme",
-    "commit": "92edef61542ce852bc67575b44319d7828796802",
-    "version": "1.5.7",
-    "archiveSha256": "38279f8e9b6d65920e4d76e8415518ab9261d4488e8f7698d0dd5c4bd7be2f0b",
-    "sourceTreeSha256": "ff2b8b132bdea72c40d9cc4bba1a9e09469c8b44ffe6ad8d71d38bd84d74e6be"
+    "commit": "800235239856e4ad4271d249ca8fb5456a31a64b",
+    "version": "1.5.11",
+    "archiveSha256": "240353788261a3deb0f729698bd4cee592efab262da3730587903348ffb8ba66",
+    "sourceTreeSha256": "3826123102e876482f6aa276d34c3e46608e1064ca90475293e678e179dd7df7"
   },
   "localization": {
     "repository": "antigravity-cn-community/Antigravity-Chinese-Localization",
-    "commit": "bcded65919ed6ac9567174ef23040097fa832552",
-    "version": "2.39.0",
-    "archiveSha256": "43cd95e5e6d857836252d85b4b90ae46ce2144f1a881e1f9dfe9143acc9e9693",
-    "sourceTreeSha256": "06d5ac4a8efa1ac85a16993c659665417c2dbabf9b857bad379f2fe2aa0beee5"
+    "commit": "c26332e5aa84399ce25718ee71b76ac626e511f2",
+    "version": "2.40.0",
+    "archiveSha256": "0327745345ceefe91e2a52aec0a60c5fbcbbd9c3acc906e3efa9f399aa6bd10c",
+    "sourceTreeSha256": "78cd00e3d1dd7cbda7b5152bb6007027b88448d0f592fdc88bea7c157c904ce3"
   },
   "wallpapers": {
     "repository": "onlyGuo/antigravity-language",
@@ -28,5 +28,5 @@
       }
     }
   },
-  "targetClient": "2.39.0"
+  "targetClient": "2.40.0"
 }
