@@ -634,7 +634,13 @@
 +  }
 --- /dev/null
 +++ b/core/styles/49-appearance.css
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,151 @@
++/* An empty Lexical editor can lose its line box while the gallery is modal.
++   Reserve one computed line plus the native p-2 padding on both sides. */
++.surface-composer-card [data-lexical-editor="true"][contenteditable="true"].p-2:empty {
++  min-block-size: calc(1lh + 4 * var(--spacing, 0.25rem));
++}
++
 +html[data-ag-suite-zen] [data-testid="sidebar-split"] > :first-child {
 +  display: none !important;
 +}
@@ -690,15 +696,22 @@
 +  overflow: auto;
 +  margin: auto;
 +  padding: 18px;
-+  color: var(--foreground, #0f172a);
-+  background: var(--card, #fff);
++  color: var(--popover-foreground, var(--foreground, #0f172a));
++  background: var(--popover, var(--card, Canvas));
 +  border: 1px solid var(--border, #cbd9ee);
 +  border-radius: 10px;
 +  font-size: 13px;
 +}
 +
++@supports (backdrop-filter: blur(24px)) and (background: rgb(from white r g b / 25%)) {
++  #ag-appearance-gallery {
++    background: rgb(from var(--popover, var(--card, Canvas)) r g b / 25%);
++    backdrop-filter: blur(24px);
++  }
++}
++
 +#ag-appearance-gallery::backdrop {
-+  background: #12214747;
++  background: transparent;
 +}
 +
 +#ag-appearance-gallery > header {

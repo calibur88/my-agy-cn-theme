@@ -8,6 +8,19 @@ const load = name => import(pathToFileURL(resolve(source, name)));
 const { THEMES, THEME_ORDER, buildThemeCss } = await load('themes.mjs');
 const { buildOpticalPageCss } = await load('optical-module.mjs');
 const { getSilkWavesRuntimeFactory } = await load('silk-waves-gl.mjs');
+
+// Keep generic card borders off the composer. Its outline paints inside the
+// native box, and the editor never animates border:none's implicit medium width.
+function adaptComposer(css) {
+  return css
+    .replace(/\.(bg-card|surface-opaque):not\(\.border-menu-border\)/g,
+      '.$1:not(.surface-composer-card):not(.border-menu-border)')
+    .replace(/\s\.surface-composer-card\b[^{}]*\{[^{}]*\}/g, rule => rule
+      .replace(/\s*border: none !important;/g, '')
+      .replace(/border: (\d+px) solid ([^;]+);/g, 'outline: $1 solid $2; outline-offset: -$1 !important;')
+      .replaceAll('border-color', 'outline-color'));
+}
+
 const catalog = {};
 for (const id of THEME_ORDER) {
   const theme = THEMES[id];
@@ -19,7 +32,7 @@ for (const id of THEME_ORDER) {
     throw new Error('Missing or non-local appearance ' + id);
   }
   catalog[id] = { name: theme.name, mode: theme.mode, swatches: theme.swatches,
-    css, effects: buildOpticalPageCss(theme, 'soft') };
+    css: adaptComposer(css), effects: adaptComposer(buildOpticalPageCss(theme, 'soft')) };
 }
 if (catalog.midnight?.mode !== 'dark' || catalog['frosted-ceramic']?.mode !== 'light') {
   throw new Error('Default appearance pair changed');
