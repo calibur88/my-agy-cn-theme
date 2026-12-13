@@ -272,7 +272,8 @@ def install_localization(target):
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command',choices=['prepare','check','snapshot','package-release','install-theme','build-localization','install-localization','clean'])
+    parser.add_argument('command',choices=['prepare','check','snapshot','package-release','install-theme',
+        'theme-shortcuts','restore-shortcuts','build-localization','install-localization','clean'])
     parser.add_argument('--kind',choices=['theme','localization','all'],default='all')
     parser.add_argument('--asar',type=Path)
     parser.add_argument('--upstream-zip',type=Path,action='append',default=[],help='Pristine local source ZIP; repeat for both upstreams; disables downloads')
@@ -292,6 +293,11 @@ if __name__ == '__main__':
         from release import package_release
         package_release(args.output_dir, archives)
     elif args.command=='install-theme':install_theme(archives)
+    elif args.command in ('theme-shortcuts', 'restore-shortcuts'):
+        if os.name != 'nt':
+            parser.error('Theme shortcuts require Windows')
+        flags = ['-Restore'] if args.command == 'restore-shortcuts' else []
+        run(['powershell.exe', '-NoProfile', '-File', ROOT/'scripts/theme-shortcuts.ps1', *flags])
     elif args.command=='build-localization':build_localization(args.asar or default_asar(), archives)
     elif args.command=='install-localization':install_localization(args.asar or default_asar())
     elif args.command=='clean':clean()

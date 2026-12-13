@@ -8,7 +8,7 @@
 
 点击侧栏「主题」或按 `Ctrl+Alt+Shift+U`。默认跟随 Antigravity，浅色和深色分别使用霜瓷极简和黑银丝绸。也可固定任意一套，或选择「Antigravity 原版」。
 
-当前 `master` 的主题画廊使用 75% 透明度和 24px 背景模糊，面板外不加遮罩。切换主题时，空输入栏保留一行，输入多行后仍由客户端自动调整高度。这两项修复尚未包含在 v0.10.0 下载包中。
+主题画廊使用 75% 透明度和 24px 背景模糊，面板外不加遮罩。切换主题时，空输入栏保留一行，输入多行后仍由客户端自动调整高度。
 
 | 浅色主题 | 背景 | 深色主题 | 背景 |
 |---|---|---|---|
@@ -61,7 +61,17 @@ python scripts/manage.py clean
 
 插件安装到 `~/.gemini/antigravity/codex-theme`。客户端原版备份保存在其 resources 目录。恢复本体时退出客户端，用同版本备份还原 `app.asar`。
 
-本项目的 Windows 安装器在当前会话启动主题进程，不注册登录或开机自启。重新登录 Windows 后，需要主题时可通过 `node "$env:USERPROFILE/.gemini/antigravity/codex-theme/install.mjs" relaunch` 手动启动带主题的 Antigravity。该命令会检查活动中的任务。
+### Windows 按需启动
+
+安装主题时会启动当前会话的主题进程，不注册 Windows 登录或开机自启。若希望重启电脑后从桌面或开始菜单打开 Antigravity 时加载主题，安装主题后执行一次：
+
+```powershell
+python scripts/manage.py theme-shortcuts
+```
+
+适用于安装在当前用户 `%LOCALAPPDATA%/Programs/antigravity` 下的稳定版。只处理当前用户已有的标准 `Antigravity.lnk`，跳过附带自定义参数的入口。快捷方式先打开客户端，再检查并按需启动主题进程。关闭窗口后主题进程可在当前会话继续运行。直接打开 EXE 或使用旧的任务栏固定项会绕过此入口。
+
+首次备份位于插件目录的 `backups/shortcuts`。更新客户端重置快捷方式或移动 Node.js 后可重跑配置。卸载主题前运行 `python scripts/manage.py restore-shortcuts` 恢复备份。未配置快捷方式时，也可用 `node "$env:USERPROFILE/.gemini/antigravity/codex-theme/install.mjs" relaunch` 手动启动，运行任务期间请勿重启客户端。
 
 ## 源码快照
 

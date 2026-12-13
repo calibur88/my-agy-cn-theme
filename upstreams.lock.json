@@ -16,13 +16,13 @@
   "targetClient": "2.40.0",
   "appearance": {
     "repository": "Shikasar7/antigravity-cn-theme-suite",
-    "commit": "5061c71fbadc99d60d83df2dd24bfb998ae30fd0",
-    "version": "4.1.1",
+    "commit": "c5bdec1efb3acfb62093a9fd9284e24c1d612057",
+    "version": "4.1.2",
     "directory": "theme-suite/src",
     "files": {
       "themes.mjs": {
-        "bytes": 116348,
-        "sha256": "686b65e3426d6a302365a5c7596c8a3909d01cda7e4b1409b3703644f693869d"
+        "bytes": 116940,
+        "sha256": "ed8566fa9719549c9fbf8b10dd6463f8b74654d0ffb811712d529a9ed29322a0"
       },
       "optical-module.mjs": {
         "bytes": 69480,
