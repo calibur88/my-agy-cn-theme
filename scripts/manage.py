@@ -215,7 +215,7 @@ def known_localization(current_sha, version, original_sha, records):
                and record.get('localizedSha256')==current_sha for record in records)
 
 
-def install_localization(target, *, launch=True):
+def install_localization(target):
     target=Path(target).resolve()
     artifact_path=WORK/'build/app.asar.ready'
     receipt_path=WORK/'build/receipt.json'
@@ -263,9 +263,6 @@ def install_localization(target, *, launch=True):
     finally:
         staged.unlink(missing_ok=True)
         staged_receipt.unlink(missing_ok=True)
-    if not launch:
-        print('Localization installed. Start Antigravity from its Windows shortcut.')
-        return
     subprocess.Popen([str(target.parent.parent/'Antigravity.exe'),'--remote-debugging-port=0'],
         cwd=target.parent.parent,
         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
@@ -279,7 +276,6 @@ if __name__ == '__main__':
         'theme-shortcuts','restore-shortcuts','build-localization','install-localization','clean'])
     parser.add_argument('--kind',choices=['theme','localization','all'],default='all')
     parser.add_argument('--asar',type=Path)
-    parser.add_argument('--no-launch', action='store_true', help='Leave the client closed after install-localization')
     parser.add_argument('--upstream-zip',type=Path,action='append',default=[],help='Pristine local source ZIP; repeat for both upstreams; disables downloads')
     parser.add_argument('--output-dir',type=Path,default=WORK/'release')
     args=parser.parse_args()
@@ -303,5 +299,5 @@ if __name__ == '__main__':
         flags = ['-Restore'] if args.command == 'restore-shortcuts' else []
         run(['powershell.exe', '-NoProfile', '-File', ROOT/'scripts/theme-shortcuts.ps1', *flags])
     elif args.command=='build-localization':build_localization(args.asar or default_asar(), archives)
-    elif args.command=='install-localization':install_localization(args.asar or default_asar(), launch=not args.no_launch)
+    elif args.command=='install-localization':install_localization(args.asar or default_asar())
     elif args.command=='clean':clean()

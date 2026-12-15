@@ -52,7 +52,7 @@ python scripts/manage.py install-theme
 # 从本机干净原版 app.asar 构建匹配版本汉化
 python scripts/manage.py build-localization
 
-# 等任务结束并退出客户端，核对 .work/build/receipt.json 后安装。默认备份并重启，可加 --no-launch 后自行从桌面打开
+# 等任务结束并退出客户端，核对 .work/build/receipt.json 后安装。安装时会备份原版并重启客户端
 python scripts/manage.py install-localization
 
 # 完成后清理临时上游源码、下载包和构建产物
