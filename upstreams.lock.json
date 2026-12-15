@@ -8,12 +8,12 @@
   },
   "localization": {
     "repository": "antigravity-cn-community/Antigravity-Chinese-Localization",
-    "commit": "c26332e5aa84399ce25718ee71b76ac626e511f2",
-    "version": "2.40.0",
-    "archiveSha256": "0327745345ceefe91e2a52aec0a60c5fbcbbd9c3acc906e3efa9f399aa6bd10c",
-    "sourceTreeSha256": "78cd00e3d1dd7cbda7b5152bb6007027b88448d0f592fdc88bea7c157c904ce3"
+    "commit": "342ea68d08b7f5372ba935b8873a319b09adaedd",
+    "version": "2.41.1",
+    "archiveSha256": "7e8703de2b952335e10b1b8658379b0fc6b9b62352362ab4533e33f360806a2b",
+    "sourceTreeSha256": "2aa0f83f142c292f462819b6c355c379f09e053dd2a4287eb0cef6bcacca6547"
   },
-  "targetClient": "2.41.0",
+  "targetClient": "2.41.1",
   "appearance": {
     "repository": "Shikasar7/antigravity-cn-theme-suite",
     "commit": "d1f2c41510c72408942ee8e82fd262a1fd734539",
