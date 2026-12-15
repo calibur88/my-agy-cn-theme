@@ -1,10 +1,10 @@
 {
   "theme": {
     "repository": "nkjDSLcvanv/antigravity-codex-theme",
-    "commit": "800235239856e4ad4271d249ca8fb5456a31a64b",
-    "version": "1.5.11",
-    "archiveSha256": "240353788261a3deb0f729698bd4cee592efab262da3730587903348ffb8ba66",
-    "sourceTreeSha256": "3826123102e876482f6aa276d34c3e46608e1064ca90475293e678e179dd7df7"
+    "commit": "9ec9fd645614feafba64e8eb1a001b44cae70652",
+    "version": "1.5.12",
+    "archiveSha256": "39fbd0643c66df5e03d0d86279c1dcb4ce5fa777739a12e4b507565a05fdbade",
+    "sourceTreeSha256": "c9dd93edd6be95ba2776ddb27804c8ad27d65525396d63b619d16440dc2b34c8"
   },
   "localization": {
     "repository": "antigravity-cn-community/Antigravity-Chinese-Localization",
@@ -13,11 +13,11 @@
     "archiveSha256": "0327745345ceefe91e2a52aec0a60c5fbcbbd9c3acc906e3efa9f399aa6bd10c",
     "sourceTreeSha256": "78cd00e3d1dd7cbda7b5152bb6007027b88448d0f592fdc88bea7c157c904ce3"
   },
-  "targetClient": "2.40.0",
+  "targetClient": "2.41.0",
   "appearance": {
     "repository": "Shikasar7/antigravity-cn-theme-suite",
-    "commit": "c5bdec1efb3acfb62093a9fd9284e24c1d612057",
-    "version": "4.1.2",
+    "commit": "d1f2c41510c72408942ee8e82fd262a1fd734539",
+    "version": "4.2.0",
     "directory": "theme-suite/src",
     "files": {
       "themes.mjs": {
