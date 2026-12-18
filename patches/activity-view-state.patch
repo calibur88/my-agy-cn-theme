@@ -1,22 +1,15 @@
 --- a/core/daemon/cdp-bridge.mjs
 +++ b/core/daemon/cdp-bridge.mjs
-@@ -1404,6 +1404,7 @@ export function createCdpManager({
-                   }
-                   const patchKeys = Object.keys(patch || {});
+@@ -1475,7 +1475,8 @@
                    const isActivityPrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'activityView';
 +                  const isActivityOpenOnly = patchKeys.length === 1 && patchKeys[0] === 'activityViewOpen';
                    const isAppearancePrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'appearancePrefs';
-                   for (const entry of attachedTargets.values()) {
-                     if (!entry.hostConfirmed) continue;
-@@ -1415,7 +1416,7 @@ export function createCdpManager({
-                           expression: 'window.__ag_sync_suite_preferences?.(' + JSON.stringify(prefs) + ')'
-                         });
-                       }
--                      if (!isActivityPrefsOnly && !isAppearancePrefsOnly) {
-+                      if (!isActivityPrefsOnly && !isActivityOpenOnly && !isAppearancePrefsOnly) {
-                         if (entry.inject) await entry.inject();
-                         if (entry.syncMetricsForSession) await entry.syncMetricsForSession(true);
-                       }
+                   if (isAppearancePrefsOnly) appearanceSender = ws;
+                   if (isActivityPrefsOnly) activitySender = target.id;
+-                  if (!isActivityPrefsOnly && !isAppearancePrefsOnly) {
++                  if (!isActivityPrefsOnly && !isActivityOpenOnly && !isAppearancePrefsOnly) {
+                     pendingFullSettingsInject = true;
+                   }
 --- a/core/daemon/paths.mjs
 +++ b/core/daemon/paths.mjs
 @@ -279,6 +279,9 @@ export function sanitizeConfigPatch(currentCfg, patch) {

@@ -1,25 +1,63 @@
+diff --git a/core/daemon/cdp-bridge.mjs b/core/daemon/cdp-bridge.mjs
+index f2da0fe..4962fa7 100644
 --- a/core/daemon/cdp-bridge.mjs
 +++ b/core/daemon/cdp-bridge.mjs
-@@ -1384,11 +1384,18 @@
+@@ -434,6 +434,7 @@ export function createCdpManager({
+   let lastSyncedActivityViewJson = '';
+   let settingsBroadcastSeq = 0;
+   let settingsBroadcastChain = Promise.resolve();
++  let appearanceSender, activitySender;
+   let pendingFullSettingsInject = false;
+   const TARGET_DISCOVERY_INTERVAL_MS = 12500;
+   const FAST_WATCH_INTERVAL_MS = 650;
+@@ -1472,7 +1473,10 @@ export function createCdpManager({
                    }
                    const patchKeys = Object.keys(patch || {});
                    const isActivityPrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'activityView';
+-                  if (!isActivityPrefsOnly) {
 +                  const isAppearancePrefsOnly = patchKeys.length === 1 && patchKeys[0] === 'appearancePrefs';
-                   for (const entry of attachedTargets.values()) {
-                     if (!entry.hostConfirmed) continue;
-                     try {
-                       if (entry.updateNewDocScript) await entry.updateNewDocScript();
--                      if (!isActivityPrefsOnly) {
-+                      if (isAppearancePrefsOnly && entry.ws !== ws) {
-+                        const prefs = bundleCtrl.getState().activeConfig.appearancePrefs;
-+                        await entry.send('Runtime.evaluate', {
-+                          expression: 'window.__ag_sync_suite_preferences?.(' + JSON.stringify(prefs) + ')'
-+                        });
-+                      }
-+                      if (!isActivityPrefsOnly && !isAppearancePrefsOnly) {
-                         if (entry.inject) await entry.inject();
-                         if (entry.syncMetricsForSession) await entry.syncMetricsForSession(true);
++                  if (isAppearancePrefsOnly) appearanceSender = ws;
++                  if (isActivityPrefsOnly) activitySender = target.id;
++                  if (!isActivityPrefsOnly && !isAppearancePrefsOnly) {
+                     pendingFullSettingsInject = true;
+                   }
+                   const mySeq = ++settingsBroadcastSeq;
+@@ -1480,13 +1484,21 @@ export function createCdpManager({
+                     const latestCfg = bundleCtrl.getState().activeConfig;
+                     const supersededByNewer = settingsBroadcastSeq > mySeq;
+                     if (!supersededByNewer) {
+-                      const needsFullInject = pendingFullSettingsInject || !isActivityPrefsOnly;
++                      const needsFullInject = pendingFullSettingsInject;
++                      const appearanceSource = appearanceSender;
++                      const activitySource = activitySender;
++                      appearanceSender = activitySender = undefined;
+                       pendingFullSettingsInject = false;
+                       await Promise.allSettled(
+                         Array.from(attachedTargets.values()).map(async (entry) => {
+                           if (!entry.hostConfirmed) return;
+                           try {
+                             if (entry.updateNewDocScript) await entry.updateNewDocScript();
++                            if (!needsFullInject && appearanceSource && entry.ws !== appearanceSource) {
++                              await entry.send('Runtime.evaluate', {
++                                expression: 'window.__ag_sync_suite_preferences?.(' + JSON.stringify(latestCfg.appearancePrefs) + ')'
++                              });
++                            }
+                             if (needsFullInject) {
+                               if (entry.inject) await entry.inject();
+                               if (entry.syncMetricsForSession) await entry.syncMetricsForSession(true);
+@@ -1496,8 +1508,8 @@ export function createCdpManager({
+                       );
+                       if (needsFullInject) {
+                         lastSyncedActivityViewJson = JSON.stringify(latestCfg.activityView || {});
+-                      } else if (isActivityPrefsOnly) {
+-                        await broadcastActivityPrefs(latestCfg.activityView, target.id);
++                      } else if (activitySource) {
++                        await broadcastActivityPrefs(latestCfg.activityView, activitySource);
                        }
+                     }
+                   };
+diff --git a/core/daemon/paths.mjs b/core/daemon/paths.mjs
+index cced64a..c47257d 100644
 --- a/core/daemon/paths.mjs
 +++ b/core/daemon/paths.mjs
 @@ -1,6 +1,7 @@
@@ -30,7 +68,7 @@
  import fs from 'node:fs';
  import path from 'node:path';
  import os from 'node:os';
-@@ -203,6 +204,17 @@
+@@ -203,6 +204,17 @@ export function normalizeActivityViewConfig(raw) {
    };
  }
  
@@ -48,17 +86,17 @@
  export function sanitizeConfigPatch(currentCfg, patch) {
    const base = currentCfg && typeof currentCfg === 'object' ? JSON.parse(JSON.stringify(currentCfg)) : {};
    if (!patch || typeof patch !== 'object') return base;
-@@ -222,6 +234,9 @@
-   }
+@@ -223,6 +235,9 @@ export function sanitizeConfigPatch(currentCfg, patch) {
    if (patch.telemetryCacheMode === 'session' || patch.telemetryCacheMode === 'step') {
      base.telemetryCacheMode = patch.telemetryCacheMode;
-+  }
+   }
 +  if (patch.appearancePrefs && typeof patch.appearancePrefs === 'object') {
 +    base.appearancePrefs = normalizeAppearancePrefs(patch.appearancePrefs, normalizeAppearancePrefs(base.appearancePrefs));
-   }
++  }
    if (patch.fonts && typeof patch.fonts === 'object') {
      const prev = normalizeFontsConfig(base.fonts);
-@@ -349,6 +364,7 @@
+     const next = { ...prev };
+@@ -349,6 +364,7 @@ export function createBundleController({
      const preset = presetRaw === 'codex-dark' || presetRaw === 'onyx-dark' ? 'codex-dark' : 'codex-pure-white';
      const telemetryLayout = userCfg.telemetryLayout === 'detailed' ? 'detailed' : 'compact';
      const telemetryCacheMode = userCfg.telemetryCacheMode === 'step' ? 'step' : 'session';
@@ -66,7 +104,7 @@
      const activityViewConfigured = Boolean(
        !safeMode && userCfg && userCfg.activityView && typeof userCfg.activityView === 'object'
      );
-@@ -463,6 +479,7 @@
+@@ -463,6 +479,7 @@ export function createBundleController({
        telemetryCacheMode,
        activityView,
        activityViewConfigured,
@@ -74,7 +112,7 @@
        fonts,
        contextLimit,
        manualContextLimit,
-@@ -481,6 +498,7 @@
+@@ -481,6 +498,7 @@ export function createBundleController({
        base: path.basename(filePath),
        text: readTextSafe(filePath, '')
      }));
@@ -82,7 +120,7 @@
      const activeStyleEntries = allStyleEntries.filter(({ base }) => {
        if (base === '30-telemetry.css') return Boolean(modules.metrics);
        if (base === '35-quota.css') return Boolean(modules.quota || modules.quotaSidebar);
-@@ -488,6 +506,8 @@
+@@ -488,6 +506,8 @@ export function createBundleController({
        if (base === '40-prompt-suggestions.css') return Boolean(modules.promptSuggestions);
        if (base === '42-usage-analytics.css') return Boolean(modules.usageAnalytics);
        if (base === '45-settings-ui.css') return Boolean(enabled);
@@ -91,7 +129,7 @@
        return modules.theme !== false;
      });
      const baseCss = activeStyleEntries.map((entry) => entry.text).join('\n\n');
-@@ -505,7 +525,9 @@
+@@ -505,7 +525,9 @@ export function createBundleController({
        modules.i18n && !safeMode ? readJsonSafe(path.join(effectiveUserDir, 'i18n.override.json'), {}) : {};
      const mergedDict = modules.i18n ? Object.assign({}, baseDict, normalizeOverrideDict(rawOverrideDict)) : {};
      const customJs = !safeMode && modules.customJs ? readTextSafe(path.join(effectiveUserDir, 'custom.js'), '') : '';
@@ -102,7 +140,7 @@
  
      const manifestText = readTextSafe(manifestPath, '');
      const coreHasher = crypto.createHash('sha256').update(BASE_VERSION);
-@@ -566,6 +588,8 @@
+@@ -566,6 +588,8 @@ export function createBundleController({
        activityViewConfigured,
        fonts,
        cssText: baseCss,
@@ -111,6 +149,50 @@
        customCss,
        themeVars,
        i18nDict: mergedDict,
+diff --git a/core/installer/features.mjs b/core/installer/features.mjs
+index 2ac1fea..e9348e3 100644
+--- a/core/installer/features.mjs
++++ b/core/installer/features.mjs
+@@ -15,6 +15,8 @@ export const BASE_SPARSE_PATHS = Object.freeze([
+   '/core/manifest.json',
+   '/core/installer',
+   '/core/daemon/paths.mjs',
++  '/core/daemon/suite-ids.mjs',
++  '/core/appearance-LICENSE.txt',
+   '/core/daemon/cdp-bridge.mjs',
+   '/core/daemon/cdp-relaunch.mjs',
+   '/core/daemon/updater.mjs',
+@@ -27,19 +29,25 @@ export const BASE_SPARSE_PATHS = Object.freeze([
+ export const FEATURE_GROUPS = Object.freeze({
+   theme: {
+     id: 'theme',
+-    label: 'Codex 风格昼夜主题 (codex-pure-white / codex-dark)',
++    label: '界面主题与背景（跟随明暗或固定外观）',
+     configKeys: ['theme'],
+     sparsePaths: [
+       '/core/styles/00-base.css',
+       '/core/styles/10-light-codex.css',
+       '/core/styles/20-dark-codex.css',
+-      '/core/runtime/20-theme-sync.js'
++      '/core/runtime/19-suite.js',
++      '/core/runtime/20-theme-sync.js',
++      '/core/runtime/80-appearance.js',
++      '/core/styles/49-appearance.css'
+     ],
+     coreRelPaths: [
+       'styles/00-base.css',
+       'styles/10-light-codex.css',
+       'styles/20-dark-codex.css',
+-      'runtime/20-theme-sync.js'
++      'runtime/19-suite.js',
++      'runtime/20-theme-sync.js',
++      'runtime/80-appearance.js',
++      'styles/49-appearance.css'
+     ],
+     aliases: ['theme', 'codex', 'style', 'styles', 'css', 'dark', 'light']
+   },
+diff --git a/core/runtime/00-head.js b/core/runtime/00-head.js
+index cba7b38..3137011 100644
 --- a/core/runtime/00-head.js
 +++ b/core/runtime/00-head.js
 @@ -18,6 +18,52 @@
@@ -166,7 +248,7 @@
    const CUSTOM_CSS_TEXT = boot.customCss || '';
    const THEME_VARS = boot.themeVars && typeof boot.themeVars === 'object' ? boot.themeVars : {};
    const USER_FONTS = boot.fonts && typeof boot.fonts === 'object' ? boot.fonts : {};
-@@ -384,7 +430,7 @@
+@@ -386,7 +432,7 @@
      window.__ag_activity_open = false;
      window.__ag_body_ready = false;
      applyThemeVars({});
@@ -175,14 +257,13 @@
        document.documentElement.removeAttribute(attr);
      }
      restoreAllTranslations(document.body);
-@@ -399,10 +445,25 @@
+@@ -401,10 +447,25 @@
      style.id = 'ag-codex-theme';
      if (headTarget) headTarget.appendChild(style);
    }
 -  const nextCssText = CSS_TEXT || '/* antigravity-codex-theme active */';
 -  if (style && style.textContent !== nextCssText) {
 -    style.textContent = nextCssText;
--  }
 +  let activeEffects;
 +  function applyAppearanceStyles(nextAppearance) {
 +    const root = document.documentElement;
@@ -200,12 +281,12 @@
 +    if (style.textContent !== nextCssText) style.textContent = nextCssText;
 +    applyThemeVars(nextAppearance === 'codex' && MODULES.theme !== false ? THEME_VARS : {});
 +    return true;
-+  }
+   }
 +  applyAppearanceStyles(resolveActiveAppearance(isAntigravityDark()));
  
    const detectedOs =
      boot.platform || (/Win/i.test(navigator.platform || '') ? 'win32' : /Mac/i.test(navigator.platform || '') ? 'darwin' : 'linux');
-@@ -410,10 +471,7 @@
+@@ -412,10 +473,7 @@
    if (IS_SWARM_PLUGIN_FRAME) {
      document.documentElement.setAttribute('data-ag-page-type', 'plugin');
    }
@@ -217,6 +298,8 @@
      for (const attr of ['data-ag-preset', 'data-ag-theme-mode', 'data-ag-custom-font-size']) {
        document.documentElement.removeAttribute(attr);
      }
+diff --git a/core/runtime/20-theme-sync.js b/core/runtime/20-theme-sync.js
+index 9b5b511..6383362 100644
 --- a/core/runtime/20-theme-sync.js
 +++ b/core/runtime/20-theme-sync.js
 @@ -28,54 +28,20 @@
@@ -310,7 +393,7 @@
        window.__ag_last_boot_preset = DEFAULT_PRESET;
        try {
          Storage.prototype.setItem.call(localStorage, 'theme-color-flavor', DEFAULT_PRESET);
-@@ -151,11 +128,23 @@
+@@ -151,12 +128,24 @@
            }
          });
          if (document.body) modeObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -334,17 +417,55 @@
 +  }
 +
    syncThemePreset();
-   window.__ag_patch_version = PATCH_VERSION;
---- a/core/runtime/90-tail.js
-+++ b/core/runtime/90-tail.js
-@@ -80,6 +80,7 @@
-       mountCodexSettingsUi();
-     }
-     if (typeof mountUsageAnalytics === 'function') mountUsageAnalytics();
-+    if (typeof mountSuiteWorkbench === 'function') mountSuiteWorkbench();
-     ensureStylesAtEndOfHead();
-   }
  
+   if (Array.isArray(window.__ag_cleanup_fns)) {
+diff --git a/core/runtime/75-settings-ui.js b/core/runtime/75-settings-ui.js
+index 3b4a81c..03aae68 100644
+--- a/core/runtime/75-settings-ui.js
++++ b/core/runtime/75-settings-ui.js
+@@ -393,8 +393,8 @@
+             secLiveTelemetryHintOff: '开启后可配置密度、面板额度与 SSH',
+             secWorkflow: '效率增强',
+             secWorkflowHint: '默认关闭，按需开启',
+-            modTheme: 'Codex 昼夜主题',
+-            modThemeDesc: '浅色纯白与中性炭灰深色配色，随 IDE 外观自动切换',
++            modTheme: '界面主题与背景',
++            modThemeDesc: '在侧栏「主题」中选择外观、背景与特效，支持跟随 Antigravity 明暗',
+             modI18n: '插件汉化',
+             modI18nDesc: '只切换本插件设置、额度和状态面板的中文，不影响 Antigravity 本体汉化',
+             modFonts: '自定义字体',
+@@ -476,7 +476,7 @@
+             fontChatDesc: 'AI 回复正文、用户气泡与输入框',
+             fontCodeLbl: '代码与等宽字体',
+             fontCodeDesc: '代码块、行内代码、代码审查、编辑器与等宽数值',
+-            fontCodexDefault: uiState.config.modules.theme !== false ? '跟随 Codex 主题' : '跟随 IDE 默认',
++            fontCodexDefault: uiState.config.modules.theme !== false ? '跟随当前主题' : '跟随 IDE 默认',
+             secUpdate: '版本与更新',
+             updTitle: '插件版本',
+             updDescIdle: '从 GitHub 仓库检查新版本并直接更新，保留 user/ 个人配置',
+@@ -521,8 +521,8 @@
+           secLiveTelemetryHintOff: 'Enable to configure layout, panel quota & SSH',
+           secWorkflow: 'Workflow & Productivity',
+           secWorkflowHint: 'Off by default · Opt-in',
+-          modTheme: 'Codex Light & Dark Theme',
+-          modThemeDesc: 'Pure white light and charcoal dark palettes that follow IDE appearance automatically',
++          modTheme: 'Appearance and backgrounds',
++          modThemeDesc: 'Use Themes in the sidebar to select a look or follow Antigravity.',
+           modI18n: 'Plugin Localization',
+           modI18nDesc: 'Translate only this plugin; Antigravity app localization is managed independently',
+           modFonts: 'Custom Typography',
+@@ -604,7 +604,7 @@
+           fontChatDesc: 'Assistant replies, user bubbles, and composer',
+           fontCodeLbl: 'Code & Monospace Font',
+           fontCodeDesc: 'Code blocks, inline code, code review, editors, and monospace metrics',
+-          fontCodexDefault: uiState.config.modules.theme !== false ? 'Follow Codex Theme' : 'IDE Default',
++          fontCodexDefault: uiState.config.modules.theme !== false ? 'Follow current theme' : 'IDE Default',
+           secUpdate: 'Updates',
+           updTitle: 'Plugin Version',
+           updDescIdle: 'Check GitHub for updates and apply directly; user/ config is preserved',
+diff --git a/core/runtime/80-appearance.js b/core/runtime/80-appearance.js
+new file mode 100644
+index 0000000..8a45950
 --- /dev/null
 +++ b/core/runtime/80-appearance.js
 @@ -0,0 +1,284 @@
@@ -632,160 +753,20 @@
 +      delete window.__ag_sync_suite_preferences;
 +    });
 +  }
---- /dev/null
-+++ b/core/styles/49-appearance.css
-@@ -0,0 +1,151 @@
-+/* An empty Lexical editor can lose its line box while the gallery is modal.
-+   Reserve one computed line plus the native p-2 padding on both sides. */
-+.surface-composer-card [data-lexical-editor="true"][contenteditable="true"].p-2:empty {
-+  min-block-size: calc(1lh + 4 * var(--spacing, 0.25rem));
-+}
-+
-+html[data-ag-suite-zen] [data-testid="sidebar-split"] > :first-child {
-+  display: none !important;
-+}
-+
-+html[data-ag-suite-zen] [data-testid="sidebar-split"] {
-+  grid-template-columns: minmax(0, 1fr) !important;
-+}
-+
-+html[data-ag-suite-zen] [data-testid="sidebar-split"] > :last-child {
-+  flex: 1 1 auto !important;
-+  width: 100% !important;
-+}
-+
-+#ag-appearance-button,
-+#ag-suite-zen-exit,
-+#ag-appearance-gallery button {
-+  font: inherit;
-+  cursor: pointer;
-+  border: 1px solid var(--border, #cbd9ee);
-+  border-radius: 6px;
-+  background: var(--secondary, #eaf1fe);
-+  color: var(--foreground, #0f172a);
-+}
-+
-+#ag-appearance-button {
-+  padding: 3px 8px;
-+  margin-inline: 4px;
-+  white-space: nowrap;
-+  font-size: 12px;
-+}
-+
-+#ag-suite-zen-exit {
-+  position: fixed;
-+  inset-block-start: 65px;
-+  inset-inline-end: 20px;
-+  z-index: 45;
-+  padding: 6px 10px;
-+  border-color: var(--card-border, #cbd9ee);
-+  background: var(--card, #fff);
-+  font-size: 12px;
-+  line-height: 1.4;
-+}
-+
-+#ag-appearance-button:hover,
-+#ag-suite-zen-exit:hover,
-+#ag-appearance-gallery button:hover {
-+  border-color: var(--primary, #4c58c7);
-+}
-+
-+#ag-appearance-gallery {
-+  width: min(510px, calc(100vw - 36px));
-+  max-height: calc(100vh - 36px);
-+  overflow: auto;
-+  margin: auto;
-+  padding: 18px;
-+  color: var(--popover-foreground, var(--foreground, #0f172a));
-+  background: var(--popover, var(--card, Canvas));
-+  border: 1px solid var(--border, #cbd9ee);
-+  border-radius: 10px;
-+  font-size: 13px;
-+}
-+
-+@supports (backdrop-filter: blur(24px)) and (background: rgb(from white r g b / 25%)) {
-+  #ag-appearance-gallery {
-+    background: rgb(from var(--popover, var(--card, Canvas)) r g b / 25%);
-+    backdrop-filter: blur(24px);
-+  }
-+}
-+
-+#ag-appearance-gallery::backdrop {
-+  background: transparent;
-+}
-+
-+#ag-appearance-gallery > header {
-+  display: flex;
-+  align-items: center;
-+  justify-content: space-between;
-+  gap: 8px;
-+  margin-bottom: 14px;
-+}
-+
-+#ag-appearance-gallery h2 {
-+  margin: 0;
-+  font-size: 16px;
-+}
-+
-+#ag-appearance-gallery button {
-+  padding: 5px 9px;
-+}
-+
-+#ag-appearance-gallery .ag-appearance-choices {
-+  display: grid;
-+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-+  gap: 7px;
-+}
-+
-+#ag-appearance-gallery .ag-appearance-choices button {
-+  display: flex;
-+  align-items: center;
-+  gap: 10px;
-+  min-height: 39px;
-+  color: var(--foreground) !important;
-+  background: var(--secondary) !important;
-+  text-align: left;
-+}
-+
-+#ag-appearance-gallery .ag-theme-swatch {
-+  width: 32px;
-+  height: 19px;
-+  border: 1px solid var(--border);
-+  border-radius: 5px;
-+}
-+
-+#ag-appearance-gallery .ag-appearance-choices button[aria-pressed="true"] {
-+  border-color: var(--primary) !important;
-+  box-shadow: inset 0 0 0 1px var(--primary) !important;
-+}
-+
-+#ag-appearance-gallery button[aria-pressed="true"]::after {
-+  content: '✓';
-+  margin-inline-start: auto;
-+}
-+
-+html[data-agy-suite-theme][data-ag-wallpaper-off],
-+html[data-agy-suite-theme][data-ag-wallpaper-off] body {
-+  background-image: none !important;
-+}
-+
-+#ag-appearance-gallery fieldset {
-+  margin: 15px 0 0;
-+  padding: 8px 10px;
-+  border: 1px solid var(--border, #cbd9ee);
-+  border-radius: 6px;
-+}
-+
-+#ag-appearance-gallery label {
-+  display: flex;
-+  align-items: center;
-+  gap: 7px;
-+  padding-bottom: 7px;
-+}
-+
-+#ag-appearance-gallery input {
-+  accent-color: var(--foreground, #0f172a);
-+}
+diff --git a/core/runtime/90-tail.js b/core/runtime/90-tail.js
+index 979f4b1..46773c7 100644
+--- a/core/runtime/90-tail.js
++++ b/core/runtime/90-tail.js
+@@ -80,6 +80,7 @@
+       mountCodexSettingsUi();
+     }
+     if (typeof mountUsageAnalytics === 'function') mountUsageAnalytics();
++    if (typeof mountSuiteWorkbench === 'function') mountSuiteWorkbench();
+     ensureStylesAtEndOfHead();
+   }
+ 
+diff --git a/core/styles/30-telemetry.css b/core/styles/30-telemetry.css
+index 3c36030..5522cc7 100644
 --- a/core/styles/30-telemetry.css
 +++ b/core/styles/30-telemetry.css
 @@ -164,53 +164,53 @@
@@ -943,6 +924,8 @@
    --ag-tmt-bg: #232323;
    --ag-tmt-border: rgba(255, 255, 255, 0.11);
    --ag-tmt-shadow: 0 14px 36px -4px rgba(0, 0, 0, 0.56), 0 2px 10px -2px rgba(0, 0, 0, 0.36);
+diff --git a/core/styles/35-quota.css b/core/styles/35-quota.css
+index 9609eb0..37cd1ac 100644
 --- a/core/styles/35-quota.css
 +++ b/core/styles/35-quota.css
 @@ -23,7 +23,7 @@
@@ -954,9 +937,11 @@
    --ag-q-mut: var(--muted-foreground, #84848c);
    --ag-q-fg: var(--foreground, #ececef);
    --ag-q-fg-2: var(--secondary-foreground, #c4c4ca);
+diff --git a/core/styles/38-activity-view.css b/core/styles/38-activity-view.css
+index 7bd9384..801c8dd 100644
 --- a/core/styles/38-activity-view.css
 +++ b/core/styles/38-activity-view.css
-@@ -48,21 +48,21 @@
+@@ -48,21 +48,21 @@ html[data-ag-activity-open="true"] [data-testid="conversation-list-sidebar"] {
    color: #1D6FEF !important;
  }
  
@@ -982,7 +967,7 @@
    background-color: rgba(43, 127, 255, 0.40);
    color: #82B9FF !important;
  }
-@@ -79,7 +79,7 @@
+@@ -79,7 +79,7 @@ html[data-ag-activity-open="true"] [data-testid="conversation-list-sidebar"] {
    pointer-events: none;
  }
  
@@ -991,7 +976,7 @@
    background-color: #5EA3FF;
    box-shadow: 0 0 0 1.5px var(--sidebar, #232323);
  }
-@@ -150,7 +150,7 @@
+@@ -150,7 +150,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    display: flex;
  }
  
@@ -1000,7 +985,7 @@
    background-color: var(--sidebar, #232323);
    color: var(--ag-sidebar-fg, #DEDEDE);
  }
-@@ -192,7 +192,7 @@
+@@ -192,7 +192,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    white-space: nowrap;
  }
  
@@ -1009,7 +994,7 @@
    color: #9A9A9A;
  }
  
-@@ -224,12 +224,12 @@
+@@ -224,12 +224,12 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: var(--ag-sidebar-selected-fg, #0D0D0D) !important;
  }
  
@@ -1025,7 +1010,7 @@
    background-color: rgba(255, 255, 255, 0.08);
    color: #FFFFFF !important;
  }
-@@ -239,7 +239,7 @@
+@@ -239,7 +239,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    background-color: rgba(43, 127, 255, 0.12);
  }
  
@@ -1034,7 +1019,7 @@
    color: #60A5FA !important;
    background-color: rgba(43, 127, 255, 0.22);
  }
-@@ -267,7 +267,7 @@
+@@ -267,7 +267,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    background-color: var(--sidebar-muted, #F1F1F1);
  }
  
@@ -1043,7 +1028,7 @@
    background-color: rgba(255, 255, 255, 0.055);
  }
  
-@@ -275,7 +275,7 @@
+@@ -275,7 +275,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    background-color: #EFEFEF;
  }
  
@@ -1052,7 +1037,7 @@
    background-color: #353535;
  }
  
-@@ -304,7 +304,7 @@
+@@ -304,7 +304,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    background-color: #2B7FFF;
  }
  
@@ -1061,7 +1046,7 @@
    background-color: #5EA3FF;
  }
  
-@@ -327,7 +327,7 @@
+@@ -327,7 +327,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: var(--ag-sidebar-muted-fg, #676767);
  }
  
@@ -1070,7 +1055,7 @@
    color: #9A9A9A;
  }
  
-@@ -369,7 +369,7 @@
+@@ -369,7 +369,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: var(--ag-sidebar-row-fg, #262626) !important;
  }
  
@@ -1079,7 +1064,7 @@
    color: #E2E2E2 !important;
  }
  
-@@ -379,8 +379,8 @@
+@@ -379,8 +379,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    font-weight: 550 !important;
  }
  
@@ -1090,7 +1075,7 @@
    color: #FFFFFF !important;
  }
  
-@@ -396,7 +396,7 @@
+@@ -396,7 +396,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: var(--ag-sidebar-muted-fg, #676767);
  }
  
@@ -1099,7 +1084,7 @@
    color: #8E8E8E;
  }
  
-@@ -436,11 +436,11 @@
+@@ -436,11 +436,11 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: #0D0D0D;
  }
  
@@ -1113,7 +1098,7 @@
    background-color: rgba(255, 255, 255, 0.12);
    color: #FFFFFF;
  }
-@@ -455,7 +455,7 @@
+@@ -455,7 +455,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    user-select: none;
  }
  
@@ -1122,7 +1107,7 @@
    color: #969696;
  }
  
-@@ -497,7 +497,7 @@
+@@ -497,7 +497,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    user-select: none;
  }
  
@@ -1131,7 +1116,7 @@
    color: #8E8E8E;
  }
  
-@@ -524,11 +524,11 @@
+@@ -524,11 +524,11 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: var(--ag-sidebar-selected-fg, #0D0D0D);
  }
  
@@ -1145,7 +1130,7 @@
    background-color: rgba(255, 255, 255, 0.07);
    color: #FFFFFF;
  }
-@@ -547,7 +547,7 @@
+@@ -547,7 +547,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    user-select: none;
  }
  
@@ -1154,7 +1139,7 @@
    background-color: #2B2B2B;
    border-color: rgba(255, 255, 255, 0.11);
    color: #ECECEC;
-@@ -575,8 +575,8 @@
+@@ -575,8 +575,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: #707070 !important;
  }
  
@@ -1165,7 +1150,7 @@
    color: #9A9A9A !important;
  }
  
-@@ -599,7 +599,7 @@
+@@ -599,7 +599,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: #0D0D0D;
  }
  
@@ -1174,7 +1159,7 @@
    background-color: rgba(255, 255, 255, 0.09);
    color: #FFFFFF;
  }
-@@ -626,7 +626,7 @@
+@@ -626,7 +626,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    background-color: rgba(0, 0, 0, 0.055);
  }
  
@@ -1183,7 +1168,7 @@
    background-color: rgba(255, 255, 255, 0.08);
  }
  
-@@ -645,7 +645,7 @@
+@@ -645,7 +645,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: #2B7FFF !important;
  }
  
@@ -1192,7 +1177,7 @@
    color: #60A5FA !important;
  }
  
-@@ -655,7 +655,7 @@
+@@ -655,7 +655,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    background-color: rgba(0, 0, 0, 0.08);
  }
  
@@ -1201,7 +1186,7 @@
    background-color: rgba(255, 255, 255, 0.09);
  }
  
-@@ -688,8 +688,8 @@
+@@ -688,8 +688,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    z-index: 2;
  }
  
@@ -1212,7 +1197,7 @@
    background-color: #58A6FF;
  }
  
-@@ -724,7 +724,7 @@
+@@ -724,7 +724,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    box-shadow: 0 0 0 2px rgba(43, 127, 255, 0.22);
  }
  
@@ -1221,6 +1206,8 @@
    border-color: #58A6FF !important;
    background-color: #1F1F1F !important;
    color: #FFFFFF !important;
+diff --git a/core/styles/42-usage-analytics.css b/core/styles/42-usage-analytics.css
+index 37659af..f974c22 100644
 --- a/core/styles/42-usage-analytics.css
 +++ b/core/styles/42-usage-analytics.css
 @@ -60,7 +60,7 @@
@@ -1232,11 +1219,10 @@
    --ag-ua-canvas: #131519;
    --ag-ua-card: #191c22;
    --ag-ua-sub: #21252e;
-@@ -102,6 +102,56 @@
-   --ag-ua-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+@@ -103,6 +103,56 @@
    --ag-ua-nav-hover: rgba(255, 255, 255, 0.06);
  }
-+
+ 
 +/* Use the active suite palette, including changes while Settings stays open. */
 +html[data-agy-suite-theme][data-ag-theme-mode] body :is(#ag-analytics-nav-btn, #ag-analytics-pane) {
 +  --ag-ua-canvas: var(--background);
@@ -1286,9 +1272,12 @@
 +  --ag-ua-acc: var(--link);
 +}
 +
- 
++
  /* Settings sidebar navigation item */
  #ag-analytics-nav-btn {
+   display: flex !important;
+diff --git a/core/styles/45-settings-ui.css b/core/styles/45-settings-ui.css
+index 242c62a..a21be5b 100644
 --- a/core/styles/45-settings-ui.css
 +++ b/core/styles/45-settings-ui.css
 @@ -36,14 +36,14 @@
@@ -1308,7 +1297,7 @@
    --ag-s-bg: var(--background, #FFFFFF);
    --ag-s-sidebar: var(--sidebar, #F9F9F9);
    --ag-s-selected: var(--sidebar-secondary, #EFEFEF);
-@@ -69,7 +69,7 @@
+@@ -69,7 +69,7 @@ html[data-ag-preset]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is
  }
  
  /* Codex Dark palette — applied ONLY when Codex Theme module is enabled */
@@ -1317,88 +1306,166 @@
    --ag-s-bg: var(--background, #181818);
    --ag-s-sidebar: var(--sidebar, #232323);
    --ag-s-selected: var(--sidebar-secondary, #353535);
---- a/core/installer/features.mjs
-+++ b/core/installer/features.mjs
-@@ -15,6 +15,8 @@
-   '/core/manifest.json',
-   '/core/installer',
-   '/core/daemon/paths.mjs',
-+  '/core/daemon/suite-ids.mjs',
-+  '/core/appearance-LICENSE.txt',
-   '/core/daemon/cdp-bridge.mjs',
-   '/core/daemon/cdp-relaunch.mjs',
-   '/core/daemon/updater.mjs',
-@@ -27,19 +29,25 @@
- export const FEATURE_GROUPS = Object.freeze({
-   theme: {
-     id: 'theme',
--    label: 'Codex 风格昼夜主题 (codex-pure-white / codex-dark)',
-+    label: '界面主题与背景（跟随明暗或固定外观）',
-     configKeys: ['theme'],
-     sparsePaths: [
-       '/core/styles/00-base.css',
-       '/core/styles/10-light-codex.css',
-       '/core/styles/20-dark-codex.css',
--      '/core/runtime/20-theme-sync.js'
-+      '/core/runtime/19-suite.js',
-+      '/core/runtime/20-theme-sync.js',
-+      '/core/runtime/80-appearance.js',
-+      '/core/styles/49-appearance.css'
-     ],
-     coreRelPaths: [
-       'styles/00-base.css',
-       'styles/10-light-codex.css',
-       'styles/20-dark-codex.css',
--      'runtime/20-theme-sync.js'
-+      'runtime/19-suite.js',
-+      'runtime/20-theme-sync.js',
-+      'runtime/80-appearance.js',
-+      'styles/49-appearance.css'
-     ],
-     aliases: ['theme', 'codex', 'style', 'styles', 'css', 'dark', 'light']
-   },
---- a/core/runtime/75-settings-ui.js
-+++ b/core/runtime/75-settings-ui.js
-@@ -391,8 +391,8 @@
-             secLiveTelemetryHintOff: '开启后可配置密度、面板额度与 SSH',
-             secWorkflow: '效率增强',
-             secWorkflowHint: '默认关闭，按需开启',
--            modTheme: 'Codex 昼夜主题',
--            modThemeDesc: '浅色纯白与中性炭灰深色配色，随 IDE 外观自动切换',
-+            modTheme: '界面主题与背景',
-+            modThemeDesc: '在侧栏「主题」中选择外观、背景与特效，支持跟随 Antigravity 明暗',
-             modI18n: '插件汉化',
-             modI18nDesc: '只切换本插件设置、额度和状态面板的中文，不影响 Antigravity 本体汉化',
-             modFonts: '自定义字体',
-@@ -474,7 +474,7 @@
-             fontChatDesc: 'AI 回复正文、用户气泡与输入框',
-             fontCodeLbl: '代码与等宽字体',
-             fontCodeDesc: '代码块、行内代码、代码审查、编辑器与等宽数值',
--            fontCodexDefault: uiState.config.modules.theme !== false ? '跟随 Codex 主题' : '跟随 IDE 默认',
-+            fontCodexDefault: uiState.config.modules.theme !== false ? '跟随当前主题' : '跟随 IDE 默认',
-             secUpdate: '版本与更新',
-             updTitle: '插件版本',
-             updDescIdle: '从 GitHub 仓库检查新版本并直接更新，保留 user/ 个人配置',
-@@ -519,8 +519,8 @@
-           secLiveTelemetryHintOff: 'Enable to configure layout, panel quota & SSH',
-           secWorkflow: 'Workflow & Productivity',
-           secWorkflowHint: 'Off by default · Opt-in',
--          modTheme: 'Codex Light & Dark Theme',
--          modThemeDesc: 'Pure white light and charcoal dark palettes that follow IDE appearance automatically',
-+          modTheme: 'Appearance and backgrounds',
-+          modThemeDesc: 'Use Themes in the sidebar to select a look or follow Antigravity.',
-           modI18n: 'Plugin Localization',
-           modI18nDesc: 'Translate only this plugin; Antigravity app localization is managed independently',
-           modFonts: 'Custom Typography',
-@@ -602,7 +602,7 @@
-           fontChatDesc: 'Assistant replies, user bubbles, and composer',
-           fontCodeLbl: 'Code & Monospace Font',
-           fontCodeDesc: 'Code blocks, inline code, code review, editors, and monospace metrics',
--          fontCodexDefault: uiState.config.modules.theme !== false ? 'Follow Codex Theme' : 'IDE Default',
-+          fontCodexDefault: uiState.config.modules.theme !== false ? 'Follow current theme' : 'IDE Default',
-           secUpdate: 'Updates',
-           updTitle: 'Plugin Version',
-           updDescIdle: 'Check GitHub for updates and apply directly; user/ config is preserved',
+diff --git a/core/styles/49-appearance.css b/core/styles/49-appearance.css
+new file mode 100644
+index 0000000..f4f1a8b
+--- /dev/null
++++ b/core/styles/49-appearance.css
+@@ -0,0 +1,151 @@
++/* An empty Lexical editor can lose its line box while the gallery is modal.
++   Reserve one computed line plus the native p-2 padding on both sides. */
++.surface-composer-card [data-lexical-editor="true"][contenteditable="true"].p-2:empty {
++  min-block-size: calc(1lh + 4 * var(--spacing, 0.25rem));
++}
++
++html[data-ag-suite-zen] [data-testid="sidebar-split"] > :first-child {
++  display: none !important;
++}
++
++html[data-ag-suite-zen] [data-testid="sidebar-split"] {
++  grid-template-columns: minmax(0, 1fr) !important;
++}
++
++html[data-ag-suite-zen] [data-testid="sidebar-split"] > :last-child {
++  flex: 1 1 auto !important;
++  width: 100% !important;
++}
++
++#ag-appearance-button,
++#ag-suite-zen-exit,
++#ag-appearance-gallery button {
++  font: inherit;
++  cursor: pointer;
++  border: 1px solid var(--border, #cbd9ee);
++  border-radius: 6px;
++  background: var(--secondary, #eaf1fe);
++  color: var(--foreground, #0f172a);
++}
++
++#ag-appearance-button {
++  padding: 3px 8px;
++  margin-inline: 4px;
++  white-space: nowrap;
++  font-size: 12px;
++}
++
++#ag-suite-zen-exit {
++  position: fixed;
++  inset-block-start: 65px;
++  inset-inline-end: 20px;
++  z-index: 45;
++  padding: 6px 10px;
++  border-color: var(--card-border, #cbd9ee);
++  background: var(--card, #fff);
++  font-size: 12px;
++  line-height: 1.4;
++}
++
++#ag-appearance-button:hover,
++#ag-suite-zen-exit:hover,
++#ag-appearance-gallery button:hover {
++  border-color: var(--primary, #4c58c7);
++}
++
++#ag-appearance-gallery {
++  width: min(510px, calc(100vw - 36px));
++  max-height: calc(100vh - 36px);
++  overflow: auto;
++  margin: auto;
++  padding: 18px;
++  color: var(--popover-foreground, var(--foreground, #0f172a));
++  background: var(--popover, var(--card, Canvas));
++  border: 1px solid var(--border, #cbd9ee);
++  border-radius: 10px;
++  font-size: 13px;
++}
++
++@supports (backdrop-filter: blur(24px)) and (background: rgb(from white r g b / 25%)) {
++  #ag-appearance-gallery {
++    background: rgb(from var(--popover, var(--card, Canvas)) r g b / 25%);
++    backdrop-filter: blur(24px);
++  }
++}
++
++#ag-appearance-gallery::backdrop {
++  background: transparent;
++}
++
++#ag-appearance-gallery > header {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 8px;
++  margin-bottom: 14px;
++}
++
++#ag-appearance-gallery h2 {
++  margin: 0;
++  font-size: 16px;
++}
++
++#ag-appearance-gallery button {
++  padding: 5px 9px;
++}
++
++#ag-appearance-gallery .ag-appearance-choices {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
++  gap: 7px;
++}
++
++#ag-appearance-gallery .ag-appearance-choices button {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  min-height: 39px;
++  color: var(--foreground) !important;
++  background: var(--secondary) !important;
++  text-align: left;
++}
++
++#ag-appearance-gallery .ag-theme-swatch {
++  width: 32px;
++  height: 19px;
++  border: 1px solid var(--border);
++  border-radius: 5px;
++}
++
++#ag-appearance-gallery .ag-appearance-choices button[aria-pressed="true"] {
++  border-color: var(--primary) !important;
++  box-shadow: inset 0 0 0 1px var(--primary) !important;
++}
++
++#ag-appearance-gallery button[aria-pressed="true"]::after {
++  content: '✓';
++  margin-inline-start: auto;
++}
++
++html[data-agy-suite-theme][data-ag-wallpaper-off],
++html[data-agy-suite-theme][data-ag-wallpaper-off] body {
++  background-image: none !important;
++}
++
++#ag-appearance-gallery fieldset {
++  margin: 15px 0 0;
++  padding: 8px 10px;
++  border: 1px solid var(--border, #cbd9ee);
++  border-radius: 6px;
++}
++
++#ag-appearance-gallery label {
++  display: flex;
++  align-items: center;
++  gap: 7px;
++  padding-bottom: 7px;
++}
++
++#ag-appearance-gallery input {
++  accent-color: var(--foreground, #0f172a);
++}
+diff --git a/tests/suite-appearance.test.mjs b/tests/suite-appearance.test.mjs
+new file mode 100644
+index 0000000..6f20a9c
 --- /dev/null
 +++ b/tests/suite-appearance.test.mjs
 @@ -0,0 +1,47 @@
@@ -1449,6 +1516,8 @@
 +    assert.ok(!script.includes('"appearanceStyles":'));
 +  }
 +});
+diff --git a/user/custom.css b/user/custom.css
+index 361abfa..a16702e 100644
 --- a/user/custom.css
 +++ b/user/custom.css
 @@ -5,8 +5,8 @@
@@ -1462,6 +1531,8 @@
   *   #ag-live-metrics-pill                     (Centered status & telemetry bar)
   *   #ag-live-metrics-tooltip                  (Bento detail card)
   */
+diff --git a/user/custom.js b/user/custom.js
+index f75fc64..f0c3152 100644
 --- a/user/custom.js
 +++ b/user/custom.js
 @@ -6,7 +6,7 @@
