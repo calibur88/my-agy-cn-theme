@@ -1,6 +1,6 @@
 # my-agy-cn-theme
 
-适用于 Windows 版 **Antigravity 2.42.0**。八套主题与背景来自 Shikasar7，Codex 插件负责侧栏、额度和统计，社区汉化引擎负责客户端中文。
+适用于 Windows 版 **Antigravity 2.43.0**。八套主题与背景来自 Shikasar7，Codex 插件负责侧栏、额度和统计，社区汉化引擎负责客户端中文。
 
 [下载正式版](https://github.com/calibur88/my-agy-cn-theme/releases/latest) · [外观验证](docs/appearance-suite-validation.md) · [离线恢复](docs/source-snapshots.md) · [上游与许可](UPSTREAMS.md)
 
@@ -33,9 +33,9 @@
 
 从正式版下载 `downstream-patched-*.zip` 并解压，在解压目录中运行下列命令。也可从本仓库根目录运行。在线模式按锁文件下载依赖，离线模式另需同版两份上游快照，详见[离线恢复](docs/source-snapshots.md)。
 
-**已完成 2.42.0 本体汉化且只更新主题时，仅执行 `python scripts/manage.py install-theme` 即可。** 无需另装外观套件，也无需重新处理本体归档。
+**已完成 2.43.0 本体汉化且只更新主题时，仅执行 `python scripts/manage.py install-theme` 即可。** 无需另装外观套件，也无需重新处理本体归档。
 
-本体汉化使用社区 2.42.0 引擎，从官方 2.42.0 原版归档在下游重建。新版新增文本可能仍显示英文。请勿直接覆盖旧版归档。
+本体汉化使用社区 2.43.0 引擎，从官方 2.43.0 原版归档在下游重建。新版新增文本可能仍显示英文。请勿直接覆盖旧版归档。
 
 需要 Python 3.12+、Git、Node.js 22.13+。Windows 本机已验证。
 
