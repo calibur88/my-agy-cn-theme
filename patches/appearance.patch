@@ -468,7 +468,7 @@ new file mode 100644
 index 0000000..8a45950
 --- /dev/null
 +++ b/core/runtime/80-appearance.js
-@@ -0,0 +1,284 @@
+@@ -0,0 +1,282 @@
 +  // One gallery for the visual suite, hosted by the existing plugin.
 +  function mountSuiteWorkbench() {
 +    if (!canSwitchAppearance || !document.body) return;
@@ -639,7 +639,6 @@ index 0000000..8a45950
 +
 +      for (const [key, text] of [
 +        ['wallpaper', label('Theme wallpaper', '主题壁纸')],
-+        ['effects', label('Visual effects', '界面特效')],
 +        ['projects', label('Collapse project lists', '项目列表折叠')]
 +      ]) {
 +        const row = document.createElement('label');
@@ -648,9 +647,8 @@ index 0000000..8a45950
 +        input.dataset.appearanceOption = key;
 +        inputsByKey.set(key, input);
 +        input.addEventListener('change', () => {
-+          const option = key === 'effects' ? `${appearanceMode()}Effects` : key;
-+          if (!Object.hasOwn(options, option)) return;
-+          options[option] = input.checked;
++          if (!Object.hasOwn(options, key)) return;
++          options[key] = input.checked;
 +          if (key === 'projects') projectsInitialized = false;
 +          setAppearance(appearance);
 +        });
@@ -670,7 +668,7 @@ index 0000000..8a45950
 +        settings.hidden = !mode;
 +        legend.textContent = mode ? choicesById.get(activeAppearance).textContent : '';
 +        for (const [key, input] of inputsByKey) {
-+          input.checked = options[key === 'effects' ? `${mode}Effects` : key] === true;
++          input.checked = options[key] === true;
 +        }
 +        zenButton.textContent = (zen ? label('Exit focus mode', '退出禅意模式') : label('Focus mode', '禅意模式'))
 +          + ' (' + shortcutPrefix + 'Z)';
