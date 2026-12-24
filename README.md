@@ -1,6 +1,6 @@
 # my-agy-cn-theme
 
-适用于 Windows 版 **Antigravity 2.43.0**。八套主题与背景来自 Shikasar7，Codex 插件负责侧栏、额度和统计，社区汉化引擎负责客户端中文。
+适用于 Windows 版 **Antigravity 2.43.1**。八套主题与背景来自 Shikasar7，Codex 插件负责侧栏、额度和统计，客户端使用 Google 内置的简体中文。
 
 [下载正式版](https://github.com/calibur88/my-agy-cn-theme/releases/latest) · [外观验证](docs/appearance-suite-validation.md) · [离线恢复](docs/source-snapshots.md) · [上游与许可](UPSTREAMS.md)
 
@@ -31,11 +31,11 @@
 
 ## 安装和升级
 
-从正式版下载 `downstream-patched-*.zip` 并解压，在解压目录中运行下列命令。也可从本仓库根目录运行。在线模式按锁文件下载依赖，离线模式另需同版两份上游快照，详见[离线恢复](docs/source-snapshots.md)。
+从正式版下载 `downstream-patched-*.zip` 并解压，在解压目录中运行下列命令。也可从本仓库根目录运行。在线模式按锁文件下载依赖，离线模式另需同版主题源码快照，详见[离线恢复](docs/source-snapshots.md)。
 
-**已完成 2.43.0 本体汉化且只更新主题时，仅执行 `python scripts/manage.py install-theme` 即可。** 无需另装外观套件，也无需重新处理本体归档。
+**本体语言由 Antigravity 管理。** 本项目不指定语言，沿用客户端自动选择的语言和用户偏好。部分界面可能仍显示英文。插件设置中的「插件汉化」仅控制插件自己的界面。
 
-本体汉化使用社区 2.43.0 引擎，从官方 2.43.0 原版归档在下游重建。新版新增文本可能仍显示英文。请勿直接覆盖旧版归档。
+从 v0.15.0 或更早版本迁移时，若以前装过社区汉化，先退出客户端，用同版本且核验过的官方原版备份恢复 `resources/app.asar`。无法确认备份版本时用官方安装包重新安装。升级主题不会自动替换客户端文件。旧版 Release 仍保留当时的工具与快照。
 
 需要 Python 3.12+、Git、Node.js 22.13+。Windows 本机已验证。
 
@@ -43,25 +43,17 @@
 # 拉取锁定提交到临时目录并套用本仓库补丁
 python scripts/manage.py prepare
 
-# 检查插件和汉化引擎
+# 检查插件语法并运行回归
 python scripts/manage.py check
 
 # 安装插件增强，保留本机个人配置，不启用本体翻译或输入预测
 python scripts/manage.py install-theme
 
-# 从本机干净原版 app.asar 构建匹配版本汉化
-python scripts/manage.py build-localization
-
-# 等任务结束并退出客户端，核对 .work/build/receipt.json 后安装。安装时会备份原版并重启客户端
-python scripts/manage.py install-localization
-
 # 完成后清理临时上游源码、下载包和构建产物
 python scripts/manage.py clean
 ```
 
-默认读取 `%LOCALAPPDATA%/Programs/antigravity/resources/app.asar`，也可传 `--asar`。已汉化的归档不能作为构建原料，可改用同版本纯净备份。
-
-插件安装到 `~/.gemini/antigravity/codex-theme`。客户端原版备份保存在其 resources 目录。恢复本体时退出客户端，用同版本备份还原 `app.asar`。
+插件安装到 `~/.gemini/antigravity/codex-theme`。只更新主题时运行 `python scripts/manage.py install-theme` 即可。
 
 ### Windows 按需启动
 
@@ -77,16 +69,16 @@ python scripts/manage.py theme-shortcuts
 
 ## 源码快照
 
-手动触发 Release 工作流并指定已有 `v*` 标签后，流程将主题插件和本体汉化的两份**未打补丁源码 ZIP**、含外观模块的定制工具包、发布清单及校验文件上传到 GitHub Release。快照剔除 `.git`，按锁文件校验完整提交及源码树。主分支推送触发 CI。
+手动触发 Release 工作流并指定已有 `v*` 标签后，流程将主题插件的一份**未打补丁源码 ZIP**、含外观模块的定制工具包、发布清单及校验文件上传到 GitHub Release。快照剔除 `.git`，按锁文件校验完整提交及源码树。主分支推送触发 CI。
 
 ## 维护
 
-1. 对照主题和本体汉化的正式发布、本机客户端版本，以及外观套件的正式版。
-2. 更新对应的锁定项。主题与本体汉化核对下载包及源码树 SHA-256，外观套件核对三个视觉模块的大小及 SHA-256。
+1. 对照Codex 插件正式版、本机客户端版本，以及外观套件的正式版。
+2. 更新对应的锁定项。主题插件核对下载包及源码树 SHA-256，外观套件核对三个视觉模块的大小及 SHA-256。
 3. 在临时源码中应用并审查 `patches/`，解决真实冲突，保留自定义行为。
-4. 生成新 manifest，完成上游检查、归档逐文件校验和真实界面验证。
+4. 生成新 manifest，完成上游检查、离线重建校验和真实界面验证。
 5. 只提交下游代码、默认配置、许可与非敏感验证记录。清理命令保留 `.work` 顶层的 Markdown 维护账本。
 
 **不要直接使用插件内部的上游“一键升级”覆盖定制核心。** 后续更新通过本仓库流程维护，避免丢失本地定制。
 
-三个上游分别提供 Codex 主题插件、本体汉化引擎以及统一的外观和背景。完整来源、锁定提交和许可见 [上游与许可](UPSTREAMS.md)。维护流程见 [AGENTS.md](AGENTS.md)。
+两个上游分别提供 Codex 主题插件和统一的外观和背景。完整来源、锁定提交和许可见 [上游与许可](UPSTREAMS.md)。维护流程见 [AGENTS.md](AGENTS.md)。

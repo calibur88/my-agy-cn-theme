@@ -27,10 +27,10 @@ class SnapshotTests(unittest.TestCase):
         info = {'repository':'example/source','commit':'a'*40,
                 'archiveSha256':hashlib.sha256(self.original.read_bytes()).hexdigest(),
                 'sourceTreeSha256':upstream.tree_hash(self.files)}
-        self.lock = {'localization':info,'theme':{**info,'repository':'other/source','commit':'b'*40,'sourceTreeSha256':'c'*64}}
+        self.lock = {'theme':info}
 
     def snapshot(self):
-        return upstream.snapshot('localization',self.root/'work',self.lock,self.root/'out',{'localization':self.original})
+        return upstream.snapshot('theme',self.root/'work',self.lock,self.root/'out',{'theme':self.original})
 
     def test_pristine_snapshot_is_deterministic_and_git_free(self):
         path=self.snapshot()
@@ -39,7 +39,7 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(first,path.read_bytes())
         with zipfile.ZipFile(path) as z:
             self.assertFalse(any('.git' in Path(name).parts for name in z.namelist()))
-        self.assertEqual(upstream.verified_source(path,'localization',self.lock),self.files)
+        self.assertEqual(upstream.verified_source(path,'theme',self.lock),self.files)
 
     def rewrite(self, changes):
         path=self.snapshot()
@@ -51,14 +51,14 @@ class SnapshotTests(unittest.TestCase):
 
     def test_modified_source_rejected_even_with_plausible_metadata(self):
         path=self.rewrite(lambda files:{next(name for name in files if name.endswith('/example.txt')):b'tampered\n'})
-        with self.assertRaisesRegex(ValueError,'Source tree'):upstream.verified_source(path,'localization',self.lock)
+        with self.assertRaisesRegex(ValueError,'Source tree'):upstream.verified_source(path,'theme',self.lock)
 
     def test_wrong_commit_rejected(self):
         def change(files):
             name=next(n for n in files if n.endswith('/'+upstream.METADATA))
             value=json.loads(files[name]);value['commit']='f'*40
             return {name:json.dumps(value).encode()}
-        with self.assertRaisesRegex(ValueError,'metadata'):upstream.verified_source(self.rewrite(change),'localization',self.lock)
+        with self.assertRaisesRegex(ValueError,'metadata'):upstream.verified_source(self.rewrite(change),'theme',self.lock)
 
     def test_unsafe_paths_and_duplicates_rejected(self):
         for name in ['source/../outside.txt','/absolute.txt','source/C:/drive.txt','source\\file.txt']:
@@ -76,22 +76,20 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Duplicate'):upstream.read_archive(path)
 
     def test_original_archive_requires_the_locked_download_hash(self):
-        self.lock['localization']['archiveSha256']='0'*64
-        with self.assertRaisesRegex(ValueError,'checksum'):upstream.verified_source(self.original,'localization',self.lock)
+        self.lock['theme']['archiveSha256']='0'*64
+        with self.assertRaisesRegex(ValueError,'checksum'):upstream.verified_source(self.original,'theme',self.lock)
 
-    def test_offline_restore_applies_patch_without_any_download(self):
-        path=self.snapshot()
-        patches=self.root/'patches';patches.mkdir()
-        (patches/'localization.patch').write_text('--- a/example.txt\n+++ b/example.txt\n@@ -1 +1 @@\n-original\n+customized\n')
-        archives=upstream.local_archives([path],['localization'],self.lock)
-        with mock.patch.multiple(manage,ROOT=self.root,WORK=self.root/'restored',LOCK=self.lock), mock.patch('urllib.request.urlretrieve',side_effect=AssertionError('Network forbidden')):
-            directory=manage.prepare('localization',archives)
-            self.assertEqual((directory/'example.txt').read_text(),'customized\n')
-
-    def test_partial_local_inputs_never_fall_back_to_remote(self):
+    def test_offline_snapshot_is_accepted_without_download(self):
+        path = self.snapshot()
         with mock.patch('urllib.request.urlretrieve',side_effect=AssertionError('Network forbidden')):
-            with self.assertRaisesRegex(ValueError,'Offline mode needs a ZIP for: theme'):
-                upstream.local_archives([self.snapshot()],['theme','localization'],self.lock)
+            archives = upstream.local_archives([path],upstream.KINDS,self.lock)
+            _, files = upstream.source_archive('theme',self.root/'work',self.lock,archives)
+            self.assertEqual(files,self.files)
+
+    def test_duplicate_local_inputs_rejected(self):
+        path = self.snapshot()
+        with self.assertRaisesRegex(ValueError,'Duplicate'):
+            upstream.local_archives([path,path],upstream.KINDS,self.lock)
 
     def test_offline_appearance_requires_exact_bundled_modules(self):
         source = self.root/'appearance-source'
@@ -130,19 +128,16 @@ class SnapshotTests(unittest.TestCase):
         self.assertTrue(config['modules']['usageAnalytics'])
         self.assertFalse(config['modules']['i18n'] or config['modules']['promptSuggestions'])
 
-    def test_tool_bundle_excludes_old_client_but_keeps_translation_engine(self):
-        for name in ['app.asar.ready','app.asar.unpacked/native.node','extracted/dist/main.js','release-assets/old.zip',
-                     '.idea/workspace.xml','.vscode/settings.json','.github/workflows/test.yml','tests/run-all-tests.js']:
-            with self.subTest(name=name):self.assertFalse(is_tool_file('localization',Path(name)))
-        self.assertTrue(is_tool_file('localization',Path('localize.js')))
-        self.assertTrue(is_tool_file('localization',Path('src/dictionary.js')))
+    def test_tool_bundle_only_accepts_theme_files(self):
+        self.assertFalse(is_tool_file('localization',Path('localize.js')))
+        self.assertTrue(is_tool_file('theme',Path('install.mjs')))
+        self.assertFalse(is_tool_file('theme',Path('.git/config')))
 
-    def test_localization_update_requires_matching_known_version_and_original(self):
-        record={'clientVersion':'2.36.0','originalSha256':'official','localizedSha256':'known-patch'}
-        self.assertTrue(manage.known_localization('known-patch','2.36.0','official',[record]))
-        self.assertFalse(manage.known_localization('unknown-patch','2.36.0','official',[record]))
-        self.assertFalse(manage.known_localization('known-patch','2.37.0','official',[record]))
-        self.assertFalse(manage.known_localization('known-patch','2.36.0','different-official',[record]))
+    def test_native_language_requires_no_translation_source(self):
+        self.assertEqual(upstream.KINDS, ('theme',))
+        self.assertEqual(set(manage.LOCK), {'theme','appearance','targetClient'})
+        with self.assertRaisesRegex(ValueError, 'Unsupported upstream'):
+            manage.prepare('localization')
 
 
 if __name__ == '__main__':unittest.main()

@@ -6,7 +6,7 @@ import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
 
-KINDS = ('theme', 'localization')
+KINDS = ('theme',)
 METADATA = '_upstream_snapshot.json'
 
 

@@ -4,34 +4,27 @@
 
 ## 发布附件
 
-手动触发 Release 工作流并指定已有 `v*` 标签后，流程会应用两份源码的补丁、运行回归、校验第三个上游的外观模块、打包并核验离线重建，再上传下列附件。
+从原生中文方案起，手动发布包含四份附件。旧版发布的社区汉化快照仅用于对应历史版本。
 
 | 附件 | 内容 |
 |---|---|
-| `upstream-source-800235239856.zip` | 未打补丁的主题上游源码 |
-| `upstream-source-c26332e5aa84.zip` | 未打补丁的本体汉化上游源码 |
-| `downstream-patched-<下游短提交>.zip` | 下游脚本、配置、补丁、已定制主题安装器、外观模块与汉化引擎 |
-| `release-manifest.json` | 三个上游的锁定信息、目标版本、各 ZIP 大小与 SHA-256 |
-| `SHA256SUMS` | 所有 ZIP 与发布清单的 SHA-256 |
+| `upstream-source-<主题短提交>.zip` | 未打补丁的 Codex 插件源码 |
+| `downstream-patched-<下游短提交>.zip` | 下游工具、主题补丁、定制插件、三个视觉模块与许可 |
+| `release-manifest.json` | 两个上游的锁定信息、目标版本、两个 ZIP 的大小与 SHA-256 |
+| `SHA256SUMS` | 两个 ZIP 与发布清单的 SHA-256 |
 
-源码快照名称使用上游提交前 12 位，内部 `_upstream_snapshot.json` 保存完整提交号和源码树校验值。所有层级的 `.git` 文件与目录都剔除；`.gitignore`、`.gitattributes` 等正常源码文件保留。快照取自原始下载包，不从已经打补丁的目录反向备份。
-
-成品工具包的 `patched/theme` 排除了重复本体翻译、输入预测和上游安装指南。`patched/localization` 只保留汉化引擎、控制中心页面、包信息及许可。编辑器配置、历史验证材料、上游测试和发布脚本不随成品分发。构建本体汉化仍需对应版本的官方原版 `app.asar`。未打补丁源码快照保留上游原始内容，和可用工具包分开保存。
-
-同一份工具包内的 `appearance-source/` 含锁定的三份外观源码。构建前逐文件校验字节数和 SHA-256，再生成主题 CSS 和丝绸引擎。离线缺件、被改动或混用其他版本时直接报错。只保存两份完整源码快照无法重建主题，需要同时保留定制工具包。
-
-同一版本重新运行发布时，已有附件先下载比对，相同则跳过，不同则失败并要求使用新版本；不会覆盖已有时间胶囊。
+快照使用提交前 12 位命名，剔除所有层级的 .git。保留工具包中的 `appearance-source/`，离线构建时按锁文件逐个核对视觉模块。客户端使用 Google 自带语言包，无需下载汉化源码或打包客户端文件。
 
 ## 本地生成
 
 ```powershell
-# 仅备份两个未打补丁的固定提交，默认输出到 .work/release
+# 仅备份未打补丁的主题插件，默认输出到 .work/release
 python scripts/manage.py snapshot
 
 # 生成全部发布附件；可指定输出目录
 python scripts/manage.py package-release --output-dir dist
 
-# 校验附件及两个上游的完全离线重建
+# 校验附件及主题插件的完全离线重建
 python scripts/verify_release.py dist
 ```
 
@@ -39,28 +32,18 @@ python scripts/verify_release.py dist
 
 ## 上游失效后的恢复
 
-下载对应 Release 的两份源码 ZIP，并解压同一 Release 的 `downstream-patched` 工具包。需要 Python、Git、Node.js；本地 ZIP 模式不访问上游网络。
-
-下面从解压后的工具包根目录运行，保留其中的 `appearance-source/`。`./example-backups/` 是示例目录，使用时换成实际存放快照和官方原版 `app.asar` 的路径。
+解压工具包，将同版主题快照放在解压目录旁。进入工具包根目录运行以下 PowerShell 命令。需要 Python、Git 和 Node.js。
 
 ```powershell
-# 只恢复主题上游；路径支持空格和任意绝对位置
-python scripts/manage.py prepare --kind theme --upstream-zip "./example-backups/upstream-source-800235239856.zip"
-
-# 同时恢复两个上游；可重复传入参数，顺序不限
-python scripts/manage.py prepare --upstream-zip "./example-backups/upstream-source-800235239856.zip" --upstream-zip "./example-backups/upstream-source-c26332e5aa84.zip"
-
-# 完全离线运行上游回归
-python scripts/manage.py check --upstream-zip "./example-backups/upstream-source-800235239856.zip" --upstream-zip "./example-backups/upstream-source-c26332e5aa84.zip"
-
-# 直接离线构建本体汉化；不会安装或重启客户端
-python scripts/manage.py build-localization --asar "./example-backups/app.asar" --upstream-zip "./example-backups/upstream-source-c26332e5aa84.zip"
-
-# 安装主题也支持本地快照
-python scripts/manage.py install-theme --upstream-zip "./example-backups/upstream-source-800235239856.zip"
+$lock = Get-Content ./upstreams.lock.json -Raw | ConvertFrom-Json
+$source = "../upstream-source-$($lock.theme.commit.Substring(0,12)).zip"
+python scripts/manage.py prepare --upstream-zip $source
+python scripts/manage.py check --upstream-zip $source
+# 需要安装时执行
+python scripts/manage.py install-theme --upstream-zip $source
 ```
 
-一旦指定任意 `--upstream-zip`，本次命令所需组件都必须有本地 ZIP；缺少另一份会明确报错，不会悄悄联网补拉。也接受 SHA-256 与锁文件一致的原始 GitHub 下载 ZIP。
+指定本地快照时，缺少文件或哈希不符会直接报错，不会回退到在线下载。
 
 恢复会校验源码树与主仓 `upstreams.lock.json` 中的 `sourceTreeSha256`，同时检查快照的仓库、完整提交号和格式。更改 ZIP 内容、写错提交号或使用打过补丁的源码都会拒绝。校验依据是主仓锁文件，不只相信 ZIP 自己声明的哈希。
 

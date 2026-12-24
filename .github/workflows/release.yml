@@ -36,7 +36,7 @@ jobs:
           python -m unittest discover -s tests -v
       - name: Apply pinned patches and run upstream checks
         run: python scripts/manage.py check
-      - name: Build pristine snapshots and patched tools
+      - name: Build theme snapshot and patched tools
         run: python scripts/manage.py package-release --output-dir dist
       - name: Verify complete offline reconstruction
         run: python scripts/verify_release.py dist
