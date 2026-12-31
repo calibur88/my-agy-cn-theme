@@ -2,7 +2,7 @@
 
 适用于 Windows 版 **Antigravity 2.43.1**。八套主题与背景来自 Shikasar7，Codex 插件负责侧栏、额度和统计，客户端使用 Google 内置的简体中文。
 
-[下载正式版](https://github.com/calibur88/my-agy-cn-theme/releases/latest) · [外观验证](docs/appearance-suite-validation.md) · [离线恢复](docs/source-snapshots.md) · [上游与许可](UPSTREAMS.md)
+[下载正式版](https://github.com/calibur88/my-agy-cn-theme/releases/latest) · [12 月 31 日更新](docs/updates-2026-12-31.md) · [外观验证](docs/appearance-suite-validation.md) · [离线恢复](docs/source-snapshots.md) · [上游与许可](UPSTREAMS.md)
 
 ## 选择外观
 
@@ -73,7 +73,7 @@ python scripts/manage.py theme-shortcuts
 
 ## 维护
 
-1. 对照Codex 插件正式版、本机客户端版本，以及外观套件的正式版。
+1. 对照 Codex 插件正式版、本机客户端版本，以及外观套件的正式版。
 2. 更新对应的锁定项。主题插件核对下载包及源码树 SHA-256，外观套件核对三个视觉模块的大小及 SHA-256。
 3. 在临时源码中应用并审查 `patches/`，解决真实冲突，保留自定义行为。
 4. 生成新 manifest，完成上游检查、离线重建校验和真实界面验证。

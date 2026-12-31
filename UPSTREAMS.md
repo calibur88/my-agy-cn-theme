@@ -4,8 +4,8 @@
 
 | 组件 | 上游 | 固定基线 | 下游方式 |
 |---|---|---|---|
-| 功能插件 | [nkjDSLcvanv/antigravity-codex-theme](https://github.com/nkjDSLcvanv/antigravity-codex-theme) | v1.6.4，`ae550a05ce5d` | 沿用 Codex 界面与 Windows 注入，依次应用 `theme.patch`、`appearance.patch`、`activity-view-state.patch` |
-| 主题与背景 | [Shikasar7/antigravity-cn-theme-suite](https://github.com/Shikasar7/antigravity-cn-theme-suite/tree/a96f3d97ec31882a6e921b77b941ffc0d1fa4942/theme-suite/src) | v4.2.2，`a96f3d97ec31` | 编译八套主题、SVG 底纹、渐变、光学样式和 WebGL 丝绸背景 |
+| 功能插件 | [nkjDSLcvanv/antigravity-codex-theme](https://github.com/nkjDSLcvanv/antigravity-codex-theme) | v1.6.7，`c8b0d8526a58` | 沿用 Codex 界面与 Windows 注入，依次应用 `theme.patch`、`appearance.patch`、`activity-view-state.patch` |
+| 主题与背景 | [Shikasar7/antigravity-cn-theme-suite](https://github.com/Shikasar7/antigravity-cn-theme-suite/tree/cc7ba8a9754f377fc0f4c13cff43b52802b0f016/theme-suite/src) | v4.3.0，`cc7ba8a9754f` | 编译八套主题、SVG 底纹、渐变、光学样式和 WebGL 丝绸背景 |
 
 [`upstreams.lock.json`](upstreams.lock.json) 记录两个完整提交。功能插件锁定下载包和源码树的 SHA-256，外观套件锁定 `themes.mjs`、`optical-module.mjs`、`silk-waves-gl.mjs` 的大小和 SHA-256。两处来源均采用 MIT 许可，见 [LICENSES](LICENSES/)。
 

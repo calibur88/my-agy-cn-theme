@@ -57,7 +57,7 @@ index f2da0fe..4962fa7 100644
                      }
                    };
 diff --git a/core/daemon/paths.mjs b/core/daemon/paths.mjs
-index cced64a..c47257d 100644
+index 81def0d..812285f 100644
 --- a/core/daemon/paths.mjs
 +++ b/core/daemon/paths.mjs
 @@ -1,6 +1,7 @@
@@ -129,9 +129,9 @@ index cced64a..c47257d 100644
        return modules.theme !== false;
      });
      const baseCss = activeStyleEntries.map((entry) => entry.text).join('\n\n');
-@@ -505,7 +525,9 @@ export function createBundleController({
-       modules.i18n && !safeMode ? readJsonSafe(path.join(effectiveUserDir, 'i18n.override.json'), {}) : {};
-     const mergedDict = modules.i18n ? Object.assign({}, baseDict, normalizeOverrideDict(rawOverrideDict)) : {};
+@@ -509,7 +529,9 @@ export function createBundleController({
+     );
+     const mergedDict = modules.i18n ? Object.assign({}, baseDict, normalizedOverride) : {};
      const customJs = !safeMode && modules.customJs ? readTextSafe(path.join(effectiveUserDir, 'custom.js'), '') : '';
 -    const runtimeTemplate = runtimeFiles.map((f) => readTextSafe(f, '')).join('\n');
 +    const runtimeTemplate = runtimeFiles
@@ -140,7 +140,7 @@ index cced64a..c47257d 100644
  
      const manifestText = readTextSafe(manifestPath, '');
      const coreHasher = crypto.createHash('sha256').update(BASE_VERSION);
-@@ -566,6 +588,8 @@ export function createBundleController({
+@@ -571,6 +593,8 @@ export function createBundleController({
        activityViewConfigured,
        fonts,
        cssText: baseCss,
@@ -192,7 +192,7 @@ index 2ac1fea..e9348e3 100644
      aliases: ['theme', 'codex', 'style', 'styles', 'css', 'dark', 'light']
    },
 diff --git a/core/runtime/00-head.js b/core/runtime/00-head.js
-index cba7b38..3137011 100644
+index 26d247e..af9d668 100644
 --- a/core/runtime/00-head.js
 +++ b/core/runtime/00-head.js
 @@ -18,6 +18,52 @@
@@ -248,8 +248,8 @@ index cba7b38..3137011 100644
    const CUSTOM_CSS_TEXT = boot.customCss || '';
    const THEME_VARS = boot.themeVars && typeof boot.themeVars === 'object' ? boot.themeVars : {};
    const USER_FONTS = boot.fonts && typeof boot.fonts === 'object' ? boot.fonts : {};
-@@ -386,7 +432,7 @@
-     window.__ag_activity_open = false;
+@@ -425,7 +471,7 @@
+     }
      window.__ag_body_ready = false;
      applyThemeVars({});
 -    for (const attr of ['data-ag-preset', 'data-ag-theme-mode', 'data-ag-page-type', 'data-ag-os', 'data-ag-custom-font-size', 'data-ag-activity-open']) {
@@ -257,7 +257,7 @@ index cba7b38..3137011 100644
        document.documentElement.removeAttribute(attr);
      }
      restoreAllTranslations(document.body);
-@@ -401,10 +447,25 @@
+@@ -440,10 +486,25 @@
      style.id = 'ag-codex-theme';
      if (headTarget) headTarget.appendChild(style);
    }
@@ -286,7 +286,7 @@ index cba7b38..3137011 100644
  
    const detectedOs =
      boot.platform || (/Win/i.test(navigator.platform || '') ? 'win32' : /Mac/i.test(navigator.platform || '') ? 'darwin' : 'linux');
-@@ -412,10 +473,7 @@
+@@ -451,10 +512,7 @@
    if (IS_SWARM_PLUGIN_FRAME) {
      document.documentElement.setAttribute('data-ag-page-type', 'plugin');
    }
@@ -299,7 +299,7 @@ index cba7b38..3137011 100644
        document.documentElement.removeAttribute(attr);
      }
 diff --git a/core/runtime/20-theme-sync.js b/core/runtime/20-theme-sync.js
-index 9b5b511..6383362 100644
+index 9b5b511..8b23b32 100644
 --- a/core/runtime/20-theme-sync.js
 +++ b/core/runtime/20-theme-sync.js
 @@ -28,54 +28,20 @@
@@ -420,10 +420,10 @@ index 9b5b511..6383362 100644
  
    if (Array.isArray(window.__ag_cleanup_fns)) {
 diff --git a/core/runtime/75-settings-ui.js b/core/runtime/75-settings-ui.js
-index 3b4a81c..03aae68 100644
+index 7440b9d..3e54bab 100644
 --- a/core/runtime/75-settings-ui.js
 +++ b/core/runtime/75-settings-ui.js
-@@ -393,8 +393,8 @@
+@@ -397,8 +397,8 @@
              secLiveTelemetryHintOff: '开启后可配置密度、面板额度与 SSH',
              secWorkflow: '效率增强',
              secWorkflowHint: '默认关闭，按需开启',
@@ -434,7 +434,7 @@ index 3b4a81c..03aae68 100644
              modI18n: '插件汉化',
              modI18nDesc: '只切换本插件设置、额度和状态面板的中文，不影响 Antigravity 本体汉化',
              modFonts: '自定义字体',
-@@ -476,7 +476,7 @@
+@@ -480,7 +480,7 @@
              fontChatDesc: 'AI 回复正文、用户气泡与输入框',
              fontCodeLbl: '代码与等宽字体',
              fontCodeDesc: '代码块、行内代码、代码审查、编辑器与等宽数值',
@@ -443,7 +443,7 @@ index 3b4a81c..03aae68 100644
              secUpdate: '版本与更新',
              updTitle: '插件版本',
              updDescIdle: '从 GitHub 仓库检查新版本并直接更新，保留 user/ 个人配置',
-@@ -521,8 +521,8 @@
+@@ -527,8 +527,8 @@
            secLiveTelemetryHintOff: 'Enable to configure layout, panel quota & SSH',
            secWorkflow: 'Workflow & Productivity',
            secWorkflowHint: 'Off by default · Opt-in',
@@ -454,7 +454,7 @@ index 3b4a81c..03aae68 100644
            modI18n: 'Plugin Localization',
            modI18nDesc: 'Translate only this plugin; Antigravity app localization is managed independently',
            modFonts: 'Custom Typography',
-@@ -604,7 +604,7 @@
+@@ -610,7 +610,7 @@
            fontChatDesc: 'Assistant replies, user bubbles, and composer',
            fontCodeLbl: 'Code & Monospace Font',
            fontCodeDesc: 'Code blocks, inline code, code review, editors, and monospace metrics',
@@ -465,7 +465,7 @@ index 3b4a81c..03aae68 100644
            updDescIdle: 'Check GitHub for updates and apply directly; user/ config is preserved',
 diff --git a/core/runtime/80-appearance.js b/core/runtime/80-appearance.js
 new file mode 100644
-index 0000000..8a45950
+index 0000000..e280248
 --- /dev/null
 +++ b/core/runtime/80-appearance.js
 @@ -0,0 +1,282 @@
@@ -936,7 +936,7 @@ index 9609eb0..37cd1ac 100644
    --ag-q-fg: var(--foreground, #ececef);
    --ag-q-fg-2: var(--secondary-foreground, #c4c4ca);
 diff --git a/core/styles/38-activity-view.css b/core/styles/38-activity-view.css
-index 7bd9384..801c8dd 100644
+index a65803f..fa5aaec 100644
 --- a/core/styles/38-activity-view.css
 +++ b/core/styles/38-activity-view.css
 @@ -48,21 +48,21 @@ html[data-ag-activity-open="true"] [data-testid="conversation-list-sidebar"] {
@@ -1082,8 +1082,8 @@ index 7bd9384..801c8dd 100644
    color: #8E8E8E;
  }
  
-@@ -436,11 +436,11 @@ html[data-ag-activity-open="true"] #ag-activity-view {
-   color: #0D0D0D;
+@@ -442,16 +442,16 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+   box-shadow: 0 0 0 1.5px rgba(43, 127, 255, 0.55);
  }
  
 -:is(html[data-ag-theme-mode="dark"], body.dark, body.theme-dark) #ag-activity-view .ag-av-card-action-btn {
@@ -1096,7 +1096,13 @@ index 7bd9384..801c8dd 100644
    background-color: rgba(255, 255, 255, 0.12);
    color: #FFFFFF;
  }
-@@ -455,7 +455,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+ 
+-:is(html[data-ag-theme-mode="dark"], body.dark, body.theme-dark) #ag-activity-view .ag-av-card-action-btn:focus-visible {
++:is(html[data-ag-theme-mode="dark"], html:not([data-ag-theme-mode]) body:is(.dark, .theme-dark)) #ag-activity-view .ag-av-card-action-btn:focus-visible {
+   box-shadow: 0 0 0 1.5px rgba(94, 163, 255, 0.65);
+ }
+ 
+@@ -465,7 +465,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    user-select: none;
  }
  
@@ -1105,7 +1111,7 @@ index 7bd9384..801c8dd 100644
    color: #969696;
  }
  
-@@ -497,7 +497,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -507,7 +507,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    user-select: none;
  }
  
@@ -1114,7 +1120,7 @@ index 7bd9384..801c8dd 100644
    color: #8E8E8E;
  }
  
-@@ -524,11 +524,11 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -534,11 +534,11 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: var(--ag-sidebar-selected-fg, #0D0D0D);
  }
  
@@ -1128,7 +1134,7 @@ index 7bd9384..801c8dd 100644
    background-color: rgba(255, 255, 255, 0.07);
    color: #FFFFFF;
  }
-@@ -547,7 +547,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -557,7 +557,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    user-select: none;
  }
  
@@ -1137,7 +1143,7 @@ index 7bd9384..801c8dd 100644
    background-color: #2B2B2B;
    border-color: rgba(255, 255, 255, 0.11);
    color: #ECECEC;
-@@ -575,8 +575,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -585,8 +585,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: #707070 !important;
  }
  
@@ -1148,7 +1154,7 @@ index 7bd9384..801c8dd 100644
    color: #9A9A9A !important;
  }
  
-@@ -599,7 +599,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -609,7 +609,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: #0D0D0D;
  }
  
@@ -1157,7 +1163,7 @@ index 7bd9384..801c8dd 100644
    background-color: rgba(255, 255, 255, 0.09);
    color: #FFFFFF;
  }
-@@ -626,7 +626,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -636,7 +636,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    background-color: rgba(0, 0, 0, 0.055);
  }
  
@@ -1166,7 +1172,7 @@ index 7bd9384..801c8dd 100644
    background-color: rgba(255, 255, 255, 0.08);
  }
  
-@@ -645,7 +645,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -655,7 +655,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    color: #2B7FFF !important;
  }
  
@@ -1175,7 +1181,7 @@ index 7bd9384..801c8dd 100644
    color: #60A5FA !important;
  }
  
-@@ -655,7 +655,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -665,7 +665,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    background-color: rgba(0, 0, 0, 0.08);
  }
  
@@ -1184,7 +1190,7 @@ index 7bd9384..801c8dd 100644
    background-color: rgba(255, 255, 255, 0.09);
  }
  
-@@ -688,8 +688,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -698,8 +698,8 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    z-index: 2;
  }
  
@@ -1195,7 +1201,7 @@ index 7bd9384..801c8dd 100644
    background-color: #58A6FF;
  }
  
-@@ -724,7 +724,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
+@@ -734,7 +734,7 @@ html[data-ag-activity-open="true"] #ag-activity-view {
    box-shadow: 0 0 0 2px rgba(43, 127, 255, 0.22);
  }
  

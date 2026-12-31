@@ -1,21 +1,21 @@
 {
   "theme": {
     "repository": "nkjDSLcvanv/antigravity-codex-theme",
-    "commit": "ae550a05ce5d8ec405e6731685d3e020931d7af3",
-    "version": "1.6.4",
-    "archiveSha256": "8df5d834df820f7fd442a6d3caba9dc239ae00eadbf9c5ca7bb03476233952ce",
-    "sourceTreeSha256": "8b53e5e2c2d98d8a2f3af543116382fe0b96cb5f13d55ad190e0efd66cf98c55"
+    "commit": "c8b0d8526a586b63c22f391e7c411f8ad06414f2",
+    "version": "1.6.7",
+    "archiveSha256": "680932ccca7443e85ef0c6bdc89fbef452778c9944aa51b7929129f786ae3c8d",
+    "sourceTreeSha256": "eefd29ab1214b05b3af56745f4eddf1829506162de7bc66be14b557767611746"
   },
   "targetClient": "2.43.1",
   "appearance": {
     "repository": "Shikasar7/antigravity-cn-theme-suite",
-    "commit": "a96f3d97ec31882a6e921b77b941ffc0d1fa4942",
-    "version": "4.2.2",
+    "commit": "cc7ba8a9754f377fc0f4c13cff43b52802b0f016",
+    "version": "4.3.0",
     "directory": "theme-suite/src",
     "files": {
       "themes.mjs": {
-        "bytes": 117048,
-        "sha256": "841d2c096d0ef048188c33893c4021c801e746f169e8be2846d74eda30c447eb"
+        "bytes": 129289,
+        "sha256": "ea545a10596e72b429aa5adee2f3f7c684e16321c9bc090307aded5f162e5919"
       },
       "optical-module.mjs": {
         "bytes": 69480,

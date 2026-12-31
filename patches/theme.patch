@@ -21,7 +21,7 @@ index 0ae5e1f..f2da0fe 100644
                      fonts: Object.assign({ mode: 'global', global: '', ui: '', chat: '', code: '' }, activeConfig.fonts || {}),
                      promptSuggestionModel: activeConfig.promptSuggestionModel,
 diff --git a/core/daemon/paths.mjs b/core/daemon/paths.mjs
-index 4545b60..cced64a 100644
+index b4be7e2..81def0d 100644
 --- a/core/daemon/paths.mjs
 +++ b/core/daemon/paths.mjs
 @@ -153,6 +153,7 @@ export function resolveActiveChannelEndpoints(channelMode = 'auto', userCfg = {}
@@ -104,7 +104,7 @@ index 4545b60..cced64a 100644
        activityView,
        activityViewConfigured,
        fonts,
-@@ -546,10 +534,9 @@ export function createBundleController({
+@@ -551,10 +539,9 @@ export function createBundleController({
        .update(
          JSON.stringify({
            preset,
@@ -116,7 +116,7 @@ index 4545b60..cced64a 100644
            fonts,
            promptSuggestionModel,
            sshHosts: activeConfig.sshHosts,
-@@ -569,12 +556,12 @@ export function createBundleController({
+@@ -574,12 +561,12 @@ export function createBundleController({
        coreHash: cachedCoreHash,
        daemonBootId,
        platform: process.platform,
@@ -131,7 +131,7 @@ index 4545b60..cced64a 100644
        activityView,
        activityViewConfigured,
        fonts,
-@@ -590,8 +577,6 @@ export function createBundleController({
+@@ -596,8 +583,6 @@ export function createBundleController({
          preset,
          telemetryLayout,
          telemetryCacheMode,
@@ -177,7 +177,7 @@ index 114cafe..facddd5 100644
        try {
          const child = ctx.spawnImpl(
 diff --git a/core/runtime/00-head.js b/core/runtime/00-head.js
-index b6e66a7..cba7b38 100644
+index 489da15..26d247e 100644
 --- a/core/runtime/00-head.js
 +++ b/core/runtime/00-head.js
 @@ -29,7 +29,7 @@
@@ -189,17 +189,17 @@ index b6e66a7..cba7b38 100644
        promptSuggestions: false,
        deadlockHealer: true,
        zoomShortcuts: true,
-@@ -41,6 +41,8 @@
-   );
+@@ -69,6 +69,8 @@
+   }
  
-   const DEFAULT_PRESET = boot.preset || 'codex-pure-white';
-+  // Local preference: translate plugin-owned panels without enabling app localization.
-+  MODULES.pluginUiChinese = typeof MODULES.pluginUiChinese === 'boolean' ? MODULES.pluginUiChinese : (boot.pluginUiLanguage === 'zh-CN' || MODULES.i18n);
-   const DEFAULT_EXCLUDE_I18N =
-     'code, pre, kbd, samp, textarea, input, style, script, noscript, [contenteditable="true"], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble:not([data-testid="rewind-request-step"] .agy-user-bubble), .monaco-editor, .monaco-diff-editor, .cm-editor, .cm-content, .cm-line, .code-block, .code-line, .line-content, [class*="language-"], [data-testid="code-gutter-diff"], .xterm, [class*="onyx-key"], .prose, .markdown, [class*="chat-message"], [class*="group/file-title"], [data-testid="conversation-row-sidebar"] a[href^="/c/"], [data-testid="conversation-row-sidebar"] span.truncate, [data-testid="conversation-row-history"] a[href^="/c/"], [data-testid="conversation-row-history"] span.truncate, [data-testid="conversation-navigator-turn"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-turn-metrics-tooltip, .ag-turn-metrics, #ag-quota, .ag-quota, #ag-quota-popover, #ag-activity-toggle-btn, #ag-activity-view, #ag-activity-options-menu, #ag-activity-tooltip, .ag-prompt-ghost-overlay, .ag-prompt-ghost-text, .ag-prompt-ghost-kbd, #ag-analytics-nav-btn, #ag-analytics-pane, #ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu, #ag-settings-font-menu';
+   function isPluginZhUi(i18nEnabled) {
++    if (typeof MODULES.pluginUiChinese === 'boolean') return MODULES.pluginUiChinese;
++    if (boot.pluginUiLanguage === 'zh-CN') return true;
+     return Boolean(i18nEnabled !== undefined ? i18nEnabled : MODULES.i18n) || isHostZhLocale();
+   }
  
 diff --git a/core/runtime/55-quota-ui.js b/core/runtime/55-quota-ui.js
-index 7694d3c..0021c85 100644
+index efd0ced..c9fcdc2 100644
 --- a/core/runtime/55-quota-ui.js
 +++ b/core/runtime/55-quota-ui.js
 @@ -2,18 +2,11 @@
@@ -222,7 +222,7 @@ index 7694d3c..0021c85 100644
    function parseQuotaResetMs(resetTime) {
      if (!resetTime || typeof resetTime !== 'object') return null;
      const rawSec = resetTime.seconds;
-@@ -289,19 +282,6 @@
+@@ -303,19 +296,6 @@
      return out;
    }
  
@@ -242,7 +242,7 @@ index 7694d3c..0021c85 100644
    function formatQuotaCountdown(resetMs, remainingFraction, nowMs = Date.now()) {
      const frac = Number(remainingFraction);
      if (Number.isFinite(frac) && frac >= 0.9999) return '—';
-@@ -324,37 +304,27 @@
+@@ -338,37 +318,27 @@
      if (!Number.isFinite(resetMs) || resetMs <= 0) return '—';
      const diffMs = resetMs - nowMs;
      if (diffMs <= 0) return '—';
@@ -290,7 +290,7 @@ index 7694d3c..0021c85 100644
    }
  
    function formatQuotaModelShort(modelLabel) {
-@@ -379,7 +349,7 @@
+@@ -393,7 +363,7 @@
      return s.length > 18 ? s.slice(0, 17) + '…' : s;
    }
  
@@ -299,7 +299,7 @@ index 7694d3c..0021c85 100644
      if (!bucket) return '';
      const frac = Number(bucket.remainingFraction);
      if (Number.isFinite(frac) && frac >= 0.9999) {
-@@ -388,19 +358,16 @@
+@@ -402,19 +372,16 @@
      if (!Number.isFinite(bucket.resetMs) || bucket.resetMs <= 0) return '—';
      const diffMs = bucket.resetMs - nowMs;
      if (diffMs <= 0) return '—';
@@ -325,7 +325,7 @@ index 7694d3c..0021c85 100644
    }
  
    function hasExpiredQuotaBucket(groups, nowMs = Date.now()) {
-@@ -478,10 +445,6 @@
+@@ -492,10 +459,6 @@
        const WAKE_CACHE_COOLDOWN_MS = 10000;
        const CLICK_FORCE_COOLDOWN_MS = 5000;
  
@@ -336,16 +336,16 @@ index 7694d3c..0021c85 100644
        let disposed = false;
        let cachedService = null;
        let tappedService = null;
-@@ -517,7 +480,7 @@
+@@ -531,7 +494,7 @@
        }
  
        function isZhUi() {
--        return Boolean(MODULES.i18n);
-+        return Boolean(MODULES.pluginUiChinese ?? MODULES.i18n);
+-        return typeof isPluginZhUi === 'function' ? isPluginZhUi() : Boolean(MODULES.i18n);
++        return typeof isPluginZhUi === 'function' ? isPluginZhUi() : Boolean(MODULES.pluginUiChinese ?? MODULES.i18n);
        }
  
        function untapCloudCodeService() {
-@@ -681,7 +644,7 @@
+@@ -695,7 +658,7 @@
            el = document.createElement('div');
            el.id = 'ag-quota';
            el.className = 'ag-quota';
@@ -354,7 +354,7 @@ index 7694d3c..0021c85 100644
          }
          if (!el.__agQuotaClickBound && typeof el.addEventListener === 'function') {
            el.__agQuotaClickBound = true;
-@@ -725,73 +688,10 @@
+@@ -739,73 +702,10 @@
          );
        }
  
@@ -429,7 +429,7 @@ index 7694d3c..0021c85 100644
          return out;
        }
  
-@@ -838,79 +738,8 @@
+@@ -852,79 +752,8 @@
          );
        }
  
@@ -510,7 +510,7 @@ index 7694d3c..0021c85 100644
          return entries
            .map((e) => {
              const lvl = bucketLevel(e.b);
-@@ -926,9 +755,9 @@
+@@ -940,9 +769,9 @@
                e.b.pct +
                '<small>%</small></b>' +
                '<span class="ag-quota-time">' +
@@ -522,7 +522,7 @@ index 7694d3c..0021c85 100644
                '</div>'
              );
            })
-@@ -936,173 +765,35 @@
+@@ -950,173 +779,35 @@
        }
  
        /* ---------------- other pools ---------------- */
@@ -716,7 +716,7 @@ index 7694d3c..0021c85 100644
          return html;
        }
  
-@@ -1221,8 +912,8 @@
+@@ -1235,8 +926,8 @@
  
          const el = ensureQuotaMount();
          if (!el) return;
@@ -727,7 +727,7 @@ index 7694d3c..0021c85 100644
          el.setAttribute(
            'title',
            MODULES.usageAnalytics
-@@ -1233,27 +924,9 @@
+@@ -1247,27 +938,9 @@
              ? '点击立即刷新额度'
              : 'Click to refresh quota'
          );
@@ -756,7 +756,7 @@ index 7694d3c..0021c85 100644
        function applyQuotaResponse(res, nowMs = Date.now()) {
          if (disposed) return false;
          const groups = parseQuotaSummary(res);
-@@ -1448,7 +1121,7 @@
+@@ -1462,7 +1135,7 @@
            window.removeEventListener('focus', onWake);
            document.removeEventListener('click', onDocClick, true);
            window.removeEventListener('popstate', onDocClick);
@@ -766,58 +766,36 @@ index 7694d3c..0021c85 100644
                delete window[k];
              } catch {
 diff --git a/core/runtime/65-activity-view.js b/core/runtime/65-activity-view.js
-index d54b8f1..6a13ebe 100644
+index 65166e1..57ccc43 100644
 --- a/core/runtime/65-activity-view.js
 +++ b/core/runtime/65-activity-view.js
-@@ -593,7 +593,7 @@
+@@ -840,7 +840,7 @@
        }
  
        function isZhUi() {
--        return Boolean(MODULES.i18n);
-+        return Boolean(MODULES.pluginUiChinese ?? MODULES.i18n);
+-        return typeof isPluginZhUi === 'function' ? isPluginZhUi() : Boolean(MODULES.i18n);
++        return typeof isPluginZhUi === 'function' ? isPluginZhUi() : Boolean(MODULES.pluginUiChinese ?? MODULES.i18n);
        }
  
        function readJsonStorage(key, fallback) {
 diff --git a/core/runtime/68-usage-analytics.js b/core/runtime/68-usage-analytics.js
-index 1f04ad0..b112211 100644
+index d8488fd..f664a0d 100644
 --- a/core/runtime/68-usage-analytics.js
 +++ b/core/runtime/68-usage-analytics.js
-@@ -1442,7 +1442,7 @@
-       nav.id = 'ag-analytics-nav-btn';
-       nav.setAttribute('data-testid', 'settings-nav-item-UsageAnalytics');
-       nav.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 13h12M4 10V7m4 3V3m4 7V5"/></svg><span>' +
--        (MODULES.i18n ? '用量与分析' : 'Usage &amp; Analytics') + '</span>';
-+        ((MODULES.pluginUiChinese ?? MODULES.i18n) ? '用量与分析' : 'Usage &amp; Analytics') + '</span>';
-       group.insertBefore(nav, wrap?.nextSibling || null);
-       root = document.createElement('div');
-       root.id = 'ag-analytics-pane';
-@@ -1459,7 +1459,7 @@
-       pane = createUsageAnalyticsPane({
-         root,
-         request,
--        isZhUi: () => Boolean(MODULES.i18n),
-+        isZhUi: () => Boolean(MODULES.pluginUiChinese ?? MODULES.i18n),
-         openChat,
-         sshHosts,
-         isVisible: () => Boolean(modal && modal.getAttribute('data-ag-analytics-open') === '1')
-diff --git a/core/runtime/70-prompt-suggestions.js b/core/runtime/70-prompt-suggestions.js
-index fd80b9a..915f917 100644
---- a/core/runtime/70-prompt-suggestions.js
-+++ b/core/runtime/70-prompt-suggestions.js
-@@ -1393,7 +1393,7 @@
-             const kbd = document.createElement('kbd');
-             kbd.className = 'ag-prompt-ghost-kbd';
-             kbd.textContent = 'Tab';
--            kbd.title = MODULES.i18n ? '按 Tab 或 → 填入预测输入' : 'Press Tab or → to accept suggestion';
-+            kbd.title = (MODULES.pluginUiChinese ?? MODULES.i18n) ? '按 Tab 或 → 填入预测输入' : 'Press Tab or → to accept suggestion';
-             kbd.addEventListener('mousedown', (ev) => {
-               ev.preventDefault();
-               ev.stopPropagation();
+@@ -1418,7 +1418,7 @@
+       sidebar = modal = root = nav = pane = cachedRouter = null;
+     }
+ 
+-    const isZhUi = () => (typeof isPluginZhUi === 'function' ? isPluginZhUi() : Boolean(MODULES.i18n));
++    const isZhUi = () => (typeof isPluginZhUi === 'function' ? isPluginZhUi() : Boolean(MODULES.pluginUiChinese ?? MODULES.i18n));
+ 
+     function sync() {
+       if (disposed) return;
 diff --git a/core/runtime/75-settings-ui.js b/core/runtime/75-settings-ui.js
-index 2cad831..3b4a81c 100644
+index 7855b13..7440b9d 100644
 --- a/core/runtime/75-settings-ui.js
 +++ b/core/runtime/75-settings-ui.js
-@@ -344,8 +344,6 @@
+@@ -345,8 +345,6 @@
          config: {
            telemetryLayout: bootUserCfg.telemetryLayout || boot.telemetryLayout || 'compact',
            telemetryCacheMode: bootUserCfg.telemetryCacheMode || boot.telemetryCacheMode || 'session',
@@ -826,27 +804,26 @@ index 2cad831..3b4a81c 100644
            fonts: normalizeLocalFonts(bootUserCfg.fonts || boot.fonts),
            promptSuggestionModel: bootUserCfg.promptSuggestionModel || 'gemini-4-hydrogen-low',
            sshHosts: Array.isArray(bootUserCfg.sshHosts) ? bootUserCfg.sshHosts.slice() : [],
-@@ -371,7 +369,7 @@
+@@ -372,6 +370,7 @@
        };
  
        function isZhUi() {
--        return Boolean(uiState.config.modules.i18n);
-+        return Boolean(uiState.config.modules.pluginUiChinese ?? MODULES.pluginUiChinese);
-       }
- 
-       function getStrings() {
-@@ -397,8 +395,8 @@
++        if (typeof uiState.config.modules.pluginUiChinese === 'boolean') return uiState.config.modules.pluginUiChinese;
+         return typeof isPluginZhUi === 'function'
+           ? isPluginZhUi(uiState.config.modules.i18n)
+           : Boolean(uiState.config.modules.i18n);
+@@ -400,8 +399,8 @@
              secWorkflowHint: '默认关闭，按需开启',
              modTheme: 'Codex 昼夜主题',
              modThemeDesc: '浅色纯白与中性炭灰深色配色，随 IDE 外观自动切换',
 -            modI18n: '中文界面汉化',
--            modI18nDesc: '内置 2,000+ 界面与原生右键菜单词条，原地更新不影响交互，关闭即恢复英文',
+-            modI18nDesc: '内置 2,900+ 界面与原生右键菜单词条；官方简体中文生效时主界面自动零开销让路，仅保留 Swarm 看板与自定义覆写',
 +            modI18n: '插件汉化',
 +            modI18nDesc: '只切换本插件设置、额度和状态面板的中文，不影响 Antigravity 本体汉化',
              modFonts: '自定义字体',
              modFontsDesc: '独立于主题，按全局或分区指定 UI、对话正文与代码等宽字体',
              fontsDefaultSummary: '默认字体',
-@@ -416,22 +414,6 @@
+@@ -419,22 +418,6 @@
              openAnalyticsBtn: '打开 ↗',
              modActivityView: '侧栏活动视图（Activity View）',
              modActivityViewDesc: '在顶部栏增加活动视图按钮与 ⌥⌘U / Ctrl+Alt+U 快捷键，支持优先/日期分组、两行最新回复预览与筛选',
@@ -869,18 +846,18 @@ index 2cad831..3b4a81c 100644
              modSuggest: '输入框下一句预测',
              modSuggestDescPre: '回复结束后预测下一句指令，按 ',
              modSuggestDescMid: ' 或 ',
-@@ -541,8 +523,8 @@
+@@ -546,8 +529,8 @@
            secWorkflowHint: 'Off by default · Opt-in',
            modTheme: 'Codex Light & Dark Theme',
            modThemeDesc: 'Pure white light and charcoal dark palettes that follow IDE appearance automatically',
 -          modI18n: 'Chinese UI Localization',
--          modI18nDesc: '2,000+ built-in UI & native context menu entries applied in place; disable to restore English immediately',
+-          modI18nDesc: '2,900+ UI & context menu entries; yields automatically with zero overhead when official Chinese is active (retaining Swarm Board & custom overrides)',
 +          modI18n: 'Plugin Localization',
 +          modI18nDesc: 'Translate only this plugin; Antigravity app localization is managed independently',
            modFonts: 'Custom Typography',
            modFontsDesc: 'Independent of theme; override UI, chat messages, and monospace code fonts globally or per area',
            fontsDefaultSummary: 'Default',
-@@ -560,22 +542,6 @@
+@@ -565,22 +548,6 @@
            openAnalyticsBtn: 'Open ↗',
            modActivityView: 'Sidebar Activity View',
            modActivityViewDesc: 'Adds the Activity view toggle button and ⌥⌘U / Ctrl+Alt+U shortcut with Priority & daily grouping, 2-line previews, and filters',
@@ -903,7 +880,7 @@ index 2cad831..3b4a81c 100644
            modSuggest: 'Prompt Suggestions',
            modSuggestDescPre: 'Predicts the next prompt after each turn; press ',
            modSuggestDescMid: ' or ',
-@@ -751,8 +717,6 @@
+@@ -786,8 +753,6 @@
            uiState.config = {
              telemetryLayout: res.config.telemetryLayout || uiState.config.telemetryLayout,
              telemetryCacheMode: res.config.telemetryCacheMode || uiState.config.telemetryCacheMode,
@@ -912,7 +889,7 @@ index 2cad831..3b4a81c 100644
              fonts: res.config.fonts ? normalizeLocalFonts(res.config.fonts) : uiState.config.fonts,
              promptSuggestionModel: res.config.promptSuggestionModel || uiState.config.promptSuggestionModel,
              sshHosts: Array.isArray(res.config.sshHosts) ? res.config.sshHosts.slice() : uiState.config.sshHosts,
-@@ -968,18 +932,6 @@
+@@ -1003,18 +968,6 @@
          }
          if (patch.telemetryLayout) uiState.config.telemetryLayout = patch.telemetryLayout;
          if (patch.telemetryCacheMode) uiState.config.telemetryCacheMode = patch.telemetryCacheMode;
@@ -931,7 +908,7 @@ index 2cad831..3b4a81c 100644
          if (patch.fonts && typeof patch.fonts === 'object') {
            uiState.config.fonts = normalizeLocalFonts(Object.assign({}, uiState.config.fonts, patch.fonts));
            if (typeof window.__ag_apply_user_fonts === 'function') {
-@@ -1878,185 +1830,12 @@
+@@ -1913,185 +1866,12 @@
          const mods = cfg.modules || {};
          const metricsOn = mods.metrics !== false;
          const quotaOn = mods.quota !== false;
@@ -1119,7 +1096,7 @@ index 2cad831..3b4a81c 100644
          const selInfo = findSelectedModelInfo(cfg.promptSuggestionModel);
          const savedActive = Boolean(window.__ag_settings_saved_until && Date.now() < window.__ag_settings_saved_until);
  
-@@ -2246,10 +2025,10 @@
+@@ -2281,10 +2061,10 @@
                '</label><div class="ag-s-row-desc">' +
                escHtml(s.modI18nDesc) +
                '</div></div>' +
@@ -1132,7 +1109,7 @@ index 2cad831..3b4a81c 100644
                ' />' +
                '</div></div>' +
                '<div class="ag-s-row"><div class="ag-s-row-main">' +
-@@ -2339,36 +2118,6 @@
+@@ -2374,36 +2154,6 @@
            (quotaSidebarOn ? 'checked' : '') +
            ' />' +
            '</div>' +
@@ -1169,7 +1146,7 @@ index 2cad831..3b4a81c 100644
            '</div>' +
            '<div class="ag-s-row"><div class="ag-s-row-main">' +
            '<div class="ag-s-row-info"><label class="ag-s-row-label" for="ag-s-sw-usage-analytics">' +
-@@ -2525,6 +2274,8 @@
+@@ -2560,6 +2310,8 @@
            (Boolean(mods.activityView) ? 'checked' : '') +
            ' />' +
            '</div></div>' +
@@ -1178,7 +1155,7 @@ index 2cad831..3b4a81c 100644
            '<div class="ag-s-row">' +
            '<div class="ag-s-row-main">' +
            '<div class="ag-s-row-info">' +
-@@ -2653,6 +2404,7 @@
+@@ -2690,6 +2442,7 @@
            '</div>' +
            '</div>' +
            '</div>' +
@@ -1186,7 +1163,7 @@ index 2cad831..3b4a81c 100644
            '</div>' +
            '</div>' +
            // Group 5: Plugin Version & Updates
-@@ -2981,24 +2733,6 @@
+@@ -3019,24 +2772,6 @@
              return;
            }
  
@@ -1777,24 +1754,20 @@ index abfe4e5..05597d5 100644
  
    spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', realDaemon, '--once'], {
      stdio: 'inherit'
-diff --git a/tests/prompt-suggestions.test.mjs b/tests/prompt-suggestions.test.mjs
-index 172c60c..81e7811 100644
---- a/tests/prompt-suggestions.test.mjs
-+++ b/tests/prompt-suggestions.test.mjs
-@@ -3903,3 +3903,13 @@ test('frontend perf & dark CSS: single innerText read, zero keydown layout on no
- 
-   for (const fn of h.window.__ag_cleanup_fns) fn();
- });
-+
-+test('plugin Chinese hint works while app localization stays disabled', () => {
-+  const h = createPromptSuggestionsHarness({ modules: { i18n: false, pluginUiChinese: true } });
-+  const pane = h.makePane({ cascadeId: 'conv-i18n-plugin-zh', userText: 'hello', assistantText: 'Configuration update finished.' });
-+  h.body.appendChild(pane.view);
-+  h.finishGeneration(pane);
-+  h.window.__ag_on_prompt_suggestion(h.requests[0].reqId, { ok: true, completed: true, suggestion: 'Run tests' });
-+  assert.equal(pane.host.querySelector('.ag-prompt-ghost-kbd').title, '按 Tab 或 → 填入预测输入');
-+  for (const fn of h.window.__ag_cleanup_fns) fn();
-+});
+diff --git a/tests/helpers/quota-vm-harness.mjs b/tests/helpers/quota-vm-harness.mjs
+index 82ae01e..1c8f095 100644
+--- a/tests/helpers/quota-vm-harness.mjs
++++ b/tests/helpers/quota-vm-harness.mjs
+@@ -72,9 +72,6 @@ const QUOTA_HELPER_EXPORTS = [
+   'matchActiveQuotaGroupIndex',
+   'classifyQuotaLevel',
+   'computeQuotaSegments',
+-  'computeQuotaDotLevels',
+-  'normalizeQuotaStyle',
+-  'normalizeQuotaOtherStyle',
+   'formatQuotaCountdownLabel',
+   'formatQuotaModelShort',
+   'formatQuotaCountdown',
 diff --git a/tests/python-fixture.mjs b/tests/python-fixture.mjs
 new file mode 100644
 index 0000000..1a5c1e9
@@ -1811,10 +1784,10 @@ index 0000000..1a5c1e9
 +  });
 +}
 diff --git a/tests/quota-ui.test.mjs b/tests/quota-ui.test.mjs
-index 307446f..71ce34f 100644
+index 3345627..a01411e 100644
 --- a/tests/quota-ui.test.mjs
 +++ b/tests/quota-ui.test.mjs
-@@ -5,12 +5,216 @@ import test from 'node:test';
+@@ -5,12 +5,15 @@ import test from 'node:test';
  import assert from 'node:assert/strict';
  import fs from 'node:fs';
  import path from 'node:path';
@@ -1827,212 +1800,11 @@ index 307446f..71ce34f 100644
  const ROOT_DIR = path.resolve(__dirname, '..');
 +const RUNTIME_DIR = path.join(ROOT_DIR, 'core', 'runtime');
 +
-+const SAMPLE_QUOTA_RESPONSE = {
-+  response: {
-+    groups: [
-+      {
-+        displayName: 'Gemini Models',
-+        description:
-+          'Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Hydrogen, Orchestrator (Neon), Gemini 3.8 Flash',
-+        buckets: [
-+          {
-+            bucketId: 'gemini-weekly',
-+            window: 'weekly',
-+            remaining: { case: 'remainingFraction', value: 0.8827 },
-+            resetTime: { seconds: '1796089143', nanos: 0 },
-+            disabled: false
-+          },
-+          {
-+            bucketId: 'gemini-5h',
-+            window: '5h',
-+            remaining: { case: 'remainingFraction', value: 1 },
-+            resetTime: { seconds: '1795631635' }
-+          }
-+        ]
-+      },
-+      {
-+        displayName: 'Claude and GPT models',
-+        description: 'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5, GPT-OSS 120B',
-+        buckets: [
-+          {
-+            bucketId: '3p-weekly',
-+            window: 'weekly',
-+            remaining: { case: 'remainingFraction', value: 0.51 },
-+            resetTime: { seconds: '1796014353', nanos: 0 },
-+            disabled: false
-+          },
-+          {
-+            bucketId: '3p-5h',
-+            window: '5h',
-+            remaining: { case: 'remainingFraction', value: 0.9 },
-+            resetTime: { seconds: '1795631013', nanos: 0 },
-+            disabled: false
-+          }
-+        ]
-+      }
-+    ]
-+  }
-+};
-+
-+function loadQuotaHelpers() {
-+  const probeSrc = fs.readFileSync(path.join(RUNTIME_DIR, '30-antigravity-probe.js'), 'utf8');
-+  const quotaSrc = fs.readFileSync(path.join(RUNTIME_DIR, '55-quota-ui.js'), 'utf8');
-+  const sandbox = { console, Date, Math, Number, String, Array, Object, Boolean };
-+  vm.createContext(sandbox);
-+  vm.runInContext(
-+    `${probeSrc}\n${quotaSrc}\nglobalThis.__exports = {
-+      parseQuotaResetMs,
-+      parseQuotaSummary,
-+      formatShortPoolLabel,
-+      formatPoolTitle,
-+      matchActiveQuotaGroupIndex,
-+      classifyQuotaLevel,
-+      computeQuotaSegments,
-+      formatQuotaCountdownLabel,
-+      formatQuotaModelShort,
-+      formatQuotaCountdown,
-+      formatQuotaResetDetail,
-+      hasExpiredQuotaBucket
-+    };`,
-+    sandbox
-+  );
-+  return sandbox.__exports;
-+}
-+
-+class FakeElement {
-+  constructor(tag, attrs = {}) {
-+    this.nodeType = 1;
-+    this.tagName = String(tag || 'DIV').toUpperCase();
-+    this.id = attrs.id || '';
-+    this.className = attrs.className || '';
-+    this.attrs = new Map(Object.entries(attrs));
-+    this.children = [];
-+    this.parentElement = null;
-+    this.parentNode = null;
-+    this.style = {};
-+    this.innerHTML = '';
-+    this.textContent = attrs.textContent || '';
-+    this.innerText = attrs.textContent || '';
-+    this._listeners = new Map();
-+    this.classList = {
-+      add: (c) => {
-+        const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
-+        s.add(c);
-+        this.className = Array.from(s).join(' ');
-+      },
-+      remove: (c) => {
-+        this.className = String(this.className || '')
-+          .split(/\s+/)
-+          .filter((x) => x && x !== c)
-+          .join(' ');
-+      },
-+      contains: (c) =>
-+        String(this.className || '')
-+          .split(/\s+/)
-+          .includes(c)
-+    };
-+  }
-+  get isConnected() {
-+    let cur = this;
-+    while (cur) {
-+      if (cur._isRoot) return true;
-+      cur = cur.parentElement;
-+    }
-+    return false;
-+  }
-+  get nextElementSibling() {
-+    if (!this.parentElement) return null;
-+    const idx = this.parentElement.children.indexOf(this);
-+    return idx >= 0 && idx + 1 < this.parentElement.children.length ? this.parentElement.children[idx + 1] : null;
-+  }
-+  appendChild(ch) {
-+    if (ch.parentElement) ch.parentElement.removeChild(ch);
-+    ch.parentElement = this;
-+    ch.parentNode = this;
-+    this.children.push(ch);
-+    return ch;
-+  }
-+  insertBefore(ch, ref) {
-+    if (ch.parentElement) ch.parentElement.removeChild(ch);
-+    ch.parentElement = this;
-+    ch.parentNode = this;
-+    const idx = ref ? this.children.indexOf(ref) : -1;
-+    if (idx === -1) this.children.push(ch);
-+    else this.children.splice(idx, 0, ch);
-+    return ch;
-+  }
-+  removeChild(ch) {
-+    const idx = this.children.indexOf(ch);
-+    if (idx !== -1) this.children.splice(idx, 1);
-+    ch.parentElement = null;
-+    ch.parentNode = null;
-+    return ch;
-+  }
-+  remove() {
-+    if (this.parentElement) this.parentElement.removeChild(this);
-+  }
-+  setAttribute(k, v) {
-+    const val = String(v);
-+    this.attrs.set(k, val);
-+    if (k === 'id') this.id = val;
-+    if (k === 'class') this.className = val;
-+  }
-+  getAttribute(k) {
-+    if (k === 'id') return this.id || null;
-+    if (k === 'class') return this.className || null;
-+    return this.attrs.has(k) ? this.attrs.get(k) : null;
-+  }
-+  hasAttribute(k) {
-+    return this.getAttribute(k) !== null;
-+  }
-+  removeAttribute(k) {
-+    this.attrs.delete(k);
-+  }
-+  addEventListener(type, fn) {
-+    if (!this._listeners.has(type)) this._listeners.set(type, []);
-+    this._listeners.get(type).push(fn);
-+  }
-+  removeEventListener(type, fn) {
-+    const arr = this._listeners.get(type);
-+    if (!arr) return;
-+    const i = arr.indexOf(fn);
-+    if (i !== -1) arr.splice(i, 1);
-+  }
-+  dispatch(type) {
-+    for (const fn of this._listeners.get(type) || []) fn();
-+  }
-+  getBoundingClientRect() {
-+    return { width: 240, height: 74, left: 8, top: 760, right: 248, bottom: 834 };
-+  }
-+  matches(sel) {
-+    if (sel === 'body *') return true;
-+    if (sel.startsWith('#')) return this.id === sel.slice(1);
-+    if (sel.startsWith('.')) return this.classList.contains(sel.slice(1));
-+    const m = sel.match(/^\[([^=\]]+)(?:=["']?([^"'\]]+)["']?)?\]$/);
-+    if (m) {
-+      return m[2] === undefined ? this.hasAttribute(m[1]) : this.getAttribute(m[1]) === m[2];
-+    }
-+    return false;
-+  }
-+  querySelectorAll(sel) {
-+    const out = [];
-+    const visit = (node) => {
-+      for (const ch of node.children) {
-+        if (ch.matches(sel)) out.push(ch);
-+        visit(ch);
-+      }
-+    };
-+    visit(this);
-+    return out;
-+  }
-+  querySelector(sel) {
-+    return this.querySelectorAll(sel)[0] || null;
-+  }
-+}
++import { SAMPLE_QUOTA_RESPONSE, loadQuotaHelpers, createQuotaUiHarness, FakeElement } from './helpers/quota-vm-harness.mjs';
  
  test('parseQuotaSummary parses string/BigInt resetTime.seconds, retains disabled buckets with metadata, skips non-fraction buckets, and supports >2 pools', () => {
    const h = loadQuotaHelpers();
-@@ -96,17 +300,25 @@ test('formatQuotaCountdown and formatQuotaResetDetail format 4:43, 0:09, 4d, and
+@@ -96,17 +99,25 @@ test('formatQuotaCountdown and formatQuotaResetDetail format 4:43, 0:09, 4d, and
    assert.equal(h.formatQuotaCountdown(baseNow + 5 * 3600000, 1, baseNow), '—');
    assert.equal(h.formatQuotaCountdown(null, 0.5, baseNow), '—');
  
@@ -2061,7 +1833,7 @@ index 307446f..71ce34f 100644
    const h = loadQuotaHelpers();
  
    assert.equal(h.classifyQuotaLevel(31), 'ok');
-@@ -120,17 +332,6 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
+@@ -120,17 +131,6 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
    assert.deepEqual(Array.from(h.computeQuotaSegments(0)), [0, 0, 0, 0, 0]);
    assert.deepEqual(Array.from(h.computeQuotaSegments(10)), [50, 0, 0, 0, 0]);
  
@@ -2079,7 +1851,7 @@ index 307446f..71ce34f 100644
    assert.equal(h.formatQuotaModelShort('Claude Opus 5.5 (High)'), 'Opus 5.5');
    assert.equal(h.formatQuotaModelShort('Gemini 3.8 Flash (Low)'), '3.8 Flash');
    assert.equal(
-@@ -148,12 +349,11 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
+@@ -148,12 +148,11 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
    assert.equal(h.formatQuotaModelShort('Orchestrator (Neon)'), 'Orch·Neon');
    assert.equal(h.formatQuotaModelShort('Orchestrator'), 'Orchestrator');
    const baseNow = new Date(2026, 10, 26, 8, 0, 0).getTime(); // Thu Nov 26 2026 08:00 local
@@ -2095,7 +1867,7 @@ index 307446f..71ce34f 100644
  
    // hasExpiredQuotaBucket ignores 100% full buckets with stale resetMs, flags <100% buckets past resetMs
    assert.equal(
-@@ -197,59 +397,140 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
+@@ -197,59 +196,140 @@ test('classifyQuotaLevel, computeQuotaSegments, computeQuotaDotLevels, and norma
    );
  });
  
@@ -2268,7 +2040,7 @@ index 307446f..71ce34f 100644
    const foot = metricsTt.querySelector('.ag-quota-tt');
    assert.ok(foot && foot.innerHTML.includes('Claude·GPT') && foot.innerHTML.includes('>7d<'), 'Telemetry panel footer shows active pool quota');
  
-@@ -257,54 +538,25 @@ test('Assembled quota runtime mounts before settings-button, paints cache + refr
+@@ -257,54 +337,25 @@ test('Assembled quota runtime mounts before settings-button, paints cache + refr
    modelTrigger.setAttribute('aria-label', 'Model: Gemini 3.8 Flash (Low)');
    modelTrigger.textContent = 'Gemini 3.8 Flash (Low)';
    modelTrigger.innerText = 'Gemini 3.8 Flash (Low)';
@@ -2332,7 +2104,7 @@ index 307446f..71ce34f 100644
    assert.equal(intervals.size, 0, 'Cleanup must clear all intervals with zero leaks');
    assert.equal(fakeService.retrieveUserQuotaSummary, origRetrieve, 'Cleanup must restore original retrieveUserQuotaSummary');
    assert.equal(fakeDoc.getElementById('ag-quota'), null);
-@@ -312,7 +564,19 @@ test('Assembled quota runtime mounts before settings-button, paints cache + refr
+@@ -312,7 +363,19 @@ test('Assembled quota runtime mounts before settings-button, paints cache + refr
  });
  
  test('Quota freshness: startup live refresh, passive native tap, window.focus wake, expired reset tick, and click-to-refresh', async () => {
@@ -2352,7 +2124,7 @@ index 307446f..71ce34f 100644
    function makeQuotaResponse(fiveHourFrac, weeklyFrac, fiveHourResetMs, weeklyResetMs) {
      return {
        response: {
-@@ -342,6 +606,23 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+@@ -342,6 +405,23 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
      };
    }
  
@@ -2376,7 +2148,7 @@ index 307446f..71ce34f 100644
    let nextCacheRes = makeQuotaResponse(0.71, 0.8, fakeNow - 60000, fakeNow + 86400000);
    let nextLiveRes = makeQuotaResponse(0.98, 1.0, fakeNow + 4 * 3600000, fakeNow + 6 * 86400000);
    const fetchCalls = [];
-@@ -349,38 +630,117 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+@@ -349,38 +429,117 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
      fetchCalls.push(Boolean(forceRefresh));
      return forceRefresh ? nextLiveRes : nextCacheRes;
    };
@@ -2411,8 +2183,7 @@ index 307446f..71ce34f 100644
 +  const fire = (map, t) => {
 +    for (const fn of [...(map.get(t) || [])]) fn();
 +  };
- 
--  const quotaEl = h.getQuotaEl();
++
 +  const fakeDoc = {
 +    head,
 +    body,
@@ -2472,7 +2243,8 @@ index 307446f..71ce34f 100644
 +  };
 +  sandbox.window = sandbox;
 +  sandbox.top = sandbox;
-+
+ 
+-  const quotaEl = h.getQuotaEl();
 +  vm.createContext(sandbox);
 +  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
 +  await new Promise((r) => setImmediate(r));
@@ -2508,7 +2280,7 @@ index 307446f..71ce34f 100644
    assert.deepEqual(fetchCalls.slice(-1), [true], 'Window focus after cooldown must trigger forceRefresh: true');
    assert.ok(quotaEl.innerHTML.includes('79<small>%</small>'));
  
-@@ -390,7 +750,7 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+@@ -390,7 +549,7 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
    const tickEntry = Array.from(intervals.values()).find((x) => x.ms === 30000);
    assert.ok(tickEntry, '30s tick timer should exist');
    tickEntry.fn();
@@ -2517,7 +2289,7 @@ index 307446f..71ce34f 100644
    assert.deepEqual(fetchCalls.slice(-1), [true], 'Expired non-full bucket must trigger forceRefresh on tick');
    assert.ok(quotaEl.innerHTML.includes('100<small>%</small>'), 'Expired bucket must refresh to newly reset 100%');
  
-@@ -398,19 +758,19 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+@@ -398,19 +557,19 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
    const countBeforeClick = fetchCalls.length;
    fakeNow += 2000;
    quotaEl.dispatch('click');
@@ -2540,7 +2312,7 @@ index 307446f..71ce34f 100644
    assert.equal(fakeService.retrieveUserQuotaSummary, origRetrieve, 'Cleanup must restore tapped cloudCodeService method');
    assert.equal((winListeners.get('focus') || []).length, 0, 'Cleanup must remove window focus listener');
    assert.equal((docListeners.get('visibilitychange') || []).length, 0, 'Cleanup must remove visibilitychange listener');
-@@ -418,76 +778,235 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
+@@ -418,76 +577,235 @@ test('Quota freshness: startup live refresh, passive native tap, window.focus wa
  });
  
  test('Quota runtime silently degrades when both modules.quota and modules.quotaSidebar are false with zero timers', async () => {
@@ -2836,7 +2608,7 @@ index 307446f..71ce34f 100644
  });
  
  test('Quota-A: matchActiveQuotaGroupIndex matches standalone Gemini 4 Argon pool via displayName when models is empty', () => {
-@@ -596,43 +1115,49 @@ test('Quota-B: formatShortPoolLabel keeps Gemini Models as Gemini while giving d
+@@ -596,43 +914,49 @@ test('Quota-B: formatShortPoolLabel keeps Gemini Models as Gemini while giving d
    );
  });
  
@@ -2849,14 +2621,14 @@ index 307446f..71ce34f 100644
 -  // Non-compact (<24h) preserved verbatim
 -  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, false), '14:30 后重置');
 -  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, false), 'resets 14:30');
--
--  // Compact (<24h) emits concise width-safe countdown
--  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, true), '14:30 后');
--  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, true), '14:30');
 +  // Chinese labels use the actual local reset instant, including short windows
 +  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow), '11月26日周四22:30重置');
 +  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow), 'resets 14:30');
  
+-  // Compact (<24h) emits concise width-safe countdown
+-  assert.equal(h.formatQuotaCountdownLabel(under24h, true, baseNow, true), '14:30 后');
+-  assert.equal(h.formatQuotaCountdownLabel(under24h, false, baseNow, true), '14:30');
+-
 -  // CSS assertions: flexible 4th grid column + ellipsis truncation on crow/orow reset time
    const css = fs.readFileSync(path.join(ROOT_DIR, 'core', 'styles', '35-quota.css'), 'utf8');
    assert.match(
@@ -2913,7 +2685,7 @@ index 307446f..71ce34f 100644
    const threePoolRes = {
      response: {
        groups: [
-@@ -663,146 +1188,320 @@ test('Quota-C: formatQuotaCountdownLabel respects compact for <24h and 35-quota.
+@@ -663,89 +987,166 @@ test('Quota-C: formatQuotaCountdownLabel respects compact for <24h and 35-quota.
        ]
      }
    };
@@ -3138,220 +2910,12 @@ index 307446f..71ce34f 100644
 +  for (const fn of sandbox.__ag_cleanup_fns) fn();
  });
  
--for (const tc of [
--  {
--    title: 'mountQuotaUi hoists #ag-quota above horizontal flex row wrapper around settings-button (Antigravity 2.37.0+)',
--    version: '1.5.0-test',
--    fiberOn: 'root',
--    settingsText: 'Settings',
--    withWslLabel: false,
--    expectedRowChildren: 1,
--    getComputedStyle: undefined,
--    checkMutationStability: false
--  },
--  {
--    title: 'sidebar #ag-quota climbs out of Windows horizontal WSL settings row and stays stable across MutationObserver checks',
--    version: '1.5.1-test',
--    fiberOn: 'footer',
--    settingsText: '系统设置',
--    withWslLabel: true,
--    expectedRowChildren: 2,
--    getComputedStyle: (el, refs) => {
--      if (el === refs.settingsRow) return { display: 'flex', flexDirection: 'row' };
--      if (el === refs.footer || el === refs.sidebarRoot) return { display: 'flex', flexDirection: 'column' };
--      return { display: 'block', flexDirection: 'row' };
-+test('mountQuotaUi hoists #ag-quota above horizontal flex row wrapper around settings-button (Antigravity 2.37.0+)', async () => {
-+  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
-+  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
-+
-+  const head = new FakeElement('HEAD');
-+  const body = new FakeElement('BODY');
-+  body._isRoot = true;
-+  const sidebarRoot = new FakeElement('DIV', { className: 'h-full w-full flex flex-col pb-2 bg-sidebar' });
-+  const footerCol = new FakeElement('DIV', { className: 'flex flex-col gap-px pt-2 px-2' });
-+  const settingsRow = new FakeElement('DIV', { className: 'flex items-center min-w-0' });
-+  const settingsBtn = new FakeElement('BUTTON', { 'data-testid': 'settings-button', textContent: 'Settings' });
-+  settingsRow.appendChild(settingsBtn);
-+  footerCol.appendChild(settingsRow);
-+  sidebarRoot.appendChild(footerCol);
-+  body.appendChild(sidebarRoot);
-+
-+  const cloudCodeService = {
-+    async retrieveUserQuotaSummary() {
-+      return SAMPLE_QUOTA_RESPONSE;
-+    }
-+  };
-+  sidebarRoot.__reactFiber$test = { memoizedProps: { value: { core: { cloudCodeService } } }, return: null };
-+
-+  const fakeDoc = {
-+    head, body, hidden: false, documentElement: new FakeElement('HTML'),
-+    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
-+    createElement: (tag) => new FakeElement(tag),
-+    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
-+    querySelector: (sel) => body.querySelector(sel),
-+    querySelectorAll: (sel) => body.querySelectorAll(sel),
-+    addEventListener() {}, removeEventListener() {}
-+  };
-+  const sandbox = {
-+    Date,
-+    __AG_BOOT_PAYLOAD__: {
-+      version: '1.5.0-test', platform: 'win32', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
-+      quotaStyle: 'segments',
-+      quotaOtherStyle: 'lines',
-+      modules: { theme: false, i18n: true, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
-+      selectors: {}, userConfig: { quotaStyle: 'segments', quotaOtherStyle: 'lines', modules: { i18n: true, quota: false, quotaSidebar: true } }, customJs: ''
-     },
--    checkMutationStability: true
--  }
--]) {
--  test(tc.title, async () => {
--    const h = await createQuotaUiHarness({
--      version: tc.version,
--      platform: 'win32',
--      wrapSettingsRow: true,
--      fiberOn: tc.fiberOn,
--      settingsText: tc.settingsText,
--      withWslLabel: tc.withWslLabel,
-+    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
-+    navigator: { platform: 'Win32', onLine: true },
-+    history: { pushState() {}, replaceState() {} },
-+    innerWidth: 1280, innerHeight: 900, document: fakeDoc,
-+    addEventListener() {}, removeEventListener() {},
-+    setInterval: () => 1, clearInterval() {}, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
-+    requestAnimationFrame: () => 1,
-+    MutationObserver: class { observe() {} disconnect() {} },
-+    console
-+  };
-+  sandbox.window = sandbox;
-+  sandbox.top = sandbox;
-+  vm.createContext(sandbox);
-+  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
-+  await new Promise((r) => setImmediate(r));
-+
-+  const quotaEl = fakeDoc.getElementById('ag-quota');
-+  assert.ok(quotaEl, '#ag-quota must mount');
-+  assert.equal(quotaEl.parentElement, footerCol, '#ag-quota must mount inside the vertical footer column, not the horizontal row wrapper');
-+  assert.equal(quotaEl.nextElementSibling, settingsRow, '#ag-quota must be inserted right before the settings row wrapper');
-+  assert.equal(settingsRow.children.length, 1, 'Horizontal settings row wrapper must keep only settings-button');
-+
-+  for (const fn of sandbox.__ag_cleanup_fns) fn();
-+});
-+
-+test('sidebar #ag-quota climbs out of Windows horizontal WSL settings row and stays stable across MutationObserver checks', async () => {
-+  const parts = ['00-head.js', '30-antigravity-probe.js', '55-quota-ui.js', '90-tail.js'];
-+  const code = parts.map((p) => fs.readFileSync(path.join(RUNTIME_DIR, p), 'utf8')).join('\n');
-+
-+  const body = new FakeElement('BODY');
-+  body._isRoot = true;
-+  const head = new FakeElement('HEAD');
-+  head._isRoot = true;
-+
-+  const sidebar = new FakeElement('DIV', { className: 'h-full w-full flex flex-col pb-2 bg-sidebar' });
-+  const footer = new FakeElement('DIV', { className: 'flex flex-col gap-px pt-2 px-2' });
-+  const wslRow = new FakeElement('DIV', { className: 'flex items-center min-w-0' });
-+  const settingsBtn = new FakeElement('BUTTON', { 'data-testid': 'settings-button', textContent: '系统设置' });
-+  const wslLabel = new FakeElement('SPAN', { 'data-testid': 'sidebar-wsl-label', textContent: 'WSL: Ubuntu' });
-+  wslRow.appendChild(settingsBtn);
-+  wslRow.appendChild(wslLabel);
-+  footer.appendChild(wslRow);
-+  sidebar.appendChild(footer);
-+  body.appendChild(sidebar);
-+
-+  const fakeService = { async retrieveUserQuotaSummary() { return SAMPLE_QUOTA_RESPONSE; } };
-+  footer.__reactFiber$test = { memoizedProps: { value: { core: { cloudCodeService: fakeService } } }, return: null };
-+
-+  let obsCallback = null;
-+  let insertBeforeCalls = 0;
-+  const origInsertBefore = footer.insertBefore.bind(footer);
-+  footer.insertBefore = (node, ref) => {
-+    insertBeforeCalls++;
-+    return origInsertBefore(node, ref);
-+  };
-+
-+  const fakeDoc = {
-+    head, body, hidden: false, documentElement: new FakeElement('HTML'),
-+    getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
-+    createElement: (tag) => new FakeElement(tag),
-+    getElementsByTagName: (t) => (t === 'head' ? [head] : []),
-+    querySelector: (sel) => body.querySelector(sel),
-+    querySelectorAll: (sel) => body.querySelectorAll(sel),
-+    addEventListener() {}, removeEventListener() {}
-+  };
-+  const sandbox = {
-+    Date,
-+    __AG_BOOT_PAYLOAD__: {
-+      version: '1.5.1-test', platform: 'win32', enabled: true, cssText: '', customCss: '', themeVars: {}, i18nDict: {},
-       quotaStyle: 'segments',
-       quotaOtherStyle: 'lines',
--      modules: { i18n: true, metrics: false, quota: false, quotaSidebar: true },
--      getComputedStyle: tc.getComputedStyle
--    });
--
--    const quotaEl = h.getQuotaEl();
--    assert.ok(quotaEl, '#ag-quota must mount');
--    assert.equal(quotaEl.parentElement, h.footer, '#ag-quota must mount inside the vertical flex-col footer, not the horizontal row wrapper');
--    assert.equal(quotaEl.nextElementSibling, h.settingsRow, '#ag-quota must sit directly above the horizontal settings row');
--    assert.equal(h.settingsRow.children.length, tc.expectedRowChildren, 'Horizontal settings row children must remain untouched');
--
--    if (tc.checkMutationStability) {
--      assert.equal(h.getInsertBeforeCalls(), 1, '#ag-quota should be inserted once into vertical footer');
--      h.triggerObserver();
--      await h.settle();
--      assert.equal(quotaEl.parentElement, h.footer);
--      assert.equal(quotaEl.nextElementSibling, h.settingsRow);
--      assert.equal(h.getInsertBeforeCalls(), 1, 'checkDomAndModel must recognize hoisted target without remount thrashing');
--    }
-+      modules: { theme: false, i18n: true, metrics: false, quota: false, quotaSidebar: true, promptSuggestions: false, deadlockHealer: false, zoomShortcuts: false },
-+      selectors: {}, userConfig: { quotaStyle: 'segments', quotaOtherStyle: 'lines', modules: { i18n: true, quota: false, quotaSidebar: true } }, customJs: ''
-+    },
-+    location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
-+    navigator: { platform: 'Win32', onLine: true },
-+    history: { pushState() {}, replaceState() {} },
-+    innerWidth: 1280, innerHeight: 900, document: fakeDoc,
-+    getComputedStyle: (el) => {
-+      if (el === wslRow) return { display: 'flex', flexDirection: 'row' };
-+      if (el === footer || el === sidebar) return { display: 'flex', flexDirection: 'column' };
-+      return { display: 'block', flexDirection: 'row' };
-+    },
-+    addEventListener() {}, removeEventListener() {},
-+    setInterval: () => 1, clearInterval() {}, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
-+    requestAnimationFrame: () => 1,
-+    MutationObserver: class {
-+      constructor(cb) { obsCallback = cb; }
-+      observe() {}
-+      disconnect() {}
-+    },
-+    console
-+  };
-+  sandbox.window = sandbox;
-+  sandbox.top = sandbox;
-+  vm.createContext(sandbox);
-+  vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
-+  await new Promise((r) => setImmediate(r));
- 
--    h.cleanup();
--  });
--}
-+  const quotaEl = fakeDoc.getElementById('ag-quota');
-+  assert.ok(quotaEl, '#ag-quota must mount');
-+  assert.equal(quotaEl.parentElement, footer, '#ag-quota must mount inside the vertical flex-col footer, not the horizontal WSL row');
-+  assert.equal(quotaEl.nextElementSibling, wslRow, '#ag-quota must sit directly above the horizontal settings/WSL row');
-+  assert.equal(wslRow.children.length, 2, 'Horizontal settings/WSL row children must remain untouched');
-+  assert.equal(insertBeforeCalls, 1, '#ag-quota should be inserted once into vertical footer');
-+
-+  if (obsCallback) obsCallback();
-+  await new Promise((r) => setImmediate(r));
-+  assert.equal(quotaEl.parentElement, footer);
-+  assert.equal(quotaEl.nextElementSibling, wslRow);
-+  assert.equal(insertBeforeCalls, 1, 'checkDomAndModel must recognize hoisted target without remount thrashing');
-+
-+  for (const fn of sandbox.__ag_cleanup_fns) fn();
-+});
+ for (const tc of [
 diff --git a/tests/settings-ui.test.mjs b/tests/settings-ui.test.mjs
-index 053088f..2513366 100644
+index 84b73ef..1fbef13 100644
 --- a/tests/settings-ui.test.mjs
 +++ b/tests/settings-ui.test.mjs
-@@ -598,6 +598,16 @@ function createSettingsUiHarness({ initialCache, existingBootSeq = 0 } = {}) {
+@@ -636,6 +636,16 @@ function createSettingsUiHarness({ initialCache, existingBootSeq = 0 } = {}) {
    };
  }
  
@@ -3368,9 +2932,18 @@ index 053088f..2513366 100644
  test('75-settings-ui recovers from hot-reload during phase=checking without deadlocking buttons (Issue #17)', () => {
    // Case A: Pre-existing transient cache with status=idle -> resets cleanly to idle and enables check button
    const hIdle = createSettingsUiHarness({
-@@ -1772,3 +1782,14 @@ test('75-settings-ui closed-modal MO skips streaming queries, detects shortcut/#
-   assert.equal(hostInput.value, 'gpu-node-01');
-   h.cleanup();
+@@ -1856,7 +1866,7 @@ test('Issue #54: plugin UI follows Antigravity host Chinese locale when modules.
+     document: {
+       head: headEl,
+       body: null,
+-      documentElement: { lang: 'en', style: { removeProperty() {} }, setAttribute() {}, removeAttribute() {} },
++      documentElement: { lang: 'en', getAttribute() { return null; }, style: { removeProperty() {} }, setAttribute() {}, removeAttribute() {} },
+       getElementById: () => null,
+       createElement: () => styleEl,
+       getElementsByTagName: () => [headEl]
+@@ -2038,3 +2048,14 @@ test('75-settings-ui aligns effort header and tier display to official zh-CN whi
+   assert.match(enRes.effortHtml, /data-pick-effort="gemini-4-hydrogen-max"><span>Max<\/span>/);
+   assert.equal(enRes.updCall?.payload?.patch?.promptSuggestionModel, 'gemini-4-hydrogen-xhigh');
  });
 +
 +test('downstream plugin localization switch never enables app translation', () => {
@@ -3439,7 +3012,7 @@ index 0bce713..8da99bd 100644
      const reader = createMetricsReader({
        getDatabaseSync: () => null,
 diff --git a/tests/usage-analytics-ui.test.mjs b/tests/usage-analytics-ui.test.mjs
-index 4de945f..a3fd319 100644
+index b0cd1a5..de0dde2 100644
 --- a/tests/usage-analytics-ui.test.mjs
 +++ b/tests/usage-analytics-ui.test.mjs
 @@ -124,7 +124,7 @@ function harness({ enabled = true, zh = false } = {}) {
@@ -3452,7 +3025,7 @@ index 4de945f..a3fd319 100644
    const windowEvents = new Element('window');
    const sandbox = {
 diff --git a/tests/usage-analytics.test.mjs b/tests/usage-analytics.test.mjs
-index ec72ab4..4f259c1 100644
+index 51a4b63..ebcf8a6 100644
 --- a/tests/usage-analytics.test.mjs
 +++ b/tests/usage-analytics.test.mjs
 @@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
